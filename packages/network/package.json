@@ -66,9 +66,9 @@
 		"vitest": "catalog:"
 	},
 	"peerDependencies": {
-		"@effect/platform-node": "^4.2.3",
+		"@effect/platform-node": "^4.2.2",
 		"alchemy": "^2.0.0-beta.88",
-		"effect": "^4.2.3"
+		"effect": "^4.2.2"
 	},
 	"engines": {
 		"node": ">=22"
