@@ -2,7 +2,7 @@ import * as Sdk from "@alchemy-unifi/network-sdk";
 import { useSite } from "@alchemy-unifi/test-controller/vitest";
 import { expect } from "@effect/vitest";
 import { adopt } from "alchemy/AdoptPolicy";
-import * as Test from "alchemy/Test/Vitest";
+import * as Test from "@alchemy.run/test/Vitest";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import * as UnifiNetwork from "../../src/index.ts";
@@ -89,7 +89,7 @@ test.provider("puts back UI changes on the next update, passphrases and unset fi
 					bandSteeringEnabled: true,
 					securityConfiguration: {
 						type: "WPA2_PERSONAL",
-						passphrase: "changed-in-the-ui",
+						passphrase: Redacted.make("changed-in-the-ui"),
 						fastRoamingEnabled: false,
 					},
 				},

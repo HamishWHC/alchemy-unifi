@@ -1,12 +1,13 @@
 import * as Sdk from "@alchemy-unifi/network-sdk";
-import { useSite } from "@alchemy-unifi/test-controller/vitest";
+import { liveEnv, useSite } from "@alchemy-unifi/test-controller/vitest";
 import { expect } from "@effect/vitest";
 import * as Alchemy from "alchemy";
 import { deploy } from "alchemy/Deploy";
 import type { CreatedResourceState } from "alchemy/State/ResourceState";
 import { State, StateStoreError } from "alchemy/State/State";
-import * as Test from "alchemy/Test/Vitest";
+import * as Test from "@alchemy.run/test/Vitest";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
 import * as UnifiNetwork from "../../src/index.ts";
@@ -14,7 +15,11 @@ import { lockName, policyName } from "../../src/State.ts";
 import { sdk } from "./helpers.ts";
 
 const current = useSite("state");
-const { test } = Test.make({ providers: UnifiNetwork.providers(), state: UnifiNetwork.state() });
+// The store is built outside the test's config provider, so it reads the site's variables through `liveEnv`.
+const { test } = Test.make({
+	providers: UnifiNetwork.providers(),
+	state: UnifiNetwork.state().pipe(Layer.provide(liveEnv)),
+});
 
 const record = (fqn: string, props: Record<string, unknown>): CreatedResourceState => ({
 	resourceType: "Test.Thing",

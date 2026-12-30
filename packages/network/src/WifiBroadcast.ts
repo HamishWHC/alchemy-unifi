@@ -1,11 +1,11 @@
 import * as Sdk from "@alchemy-unifi/network-sdk";
-import { Unowned } from "alchemy/AdoptPolicy";
 import type { Diff } from "alchemy/Diff";
 import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { withConnection } from "./Connection.ts";
+import { unownedUnlessPrevious } from "./internal/Adoption.ts";
 import { type DistributiveOmit, isCurrent, omitKeys } from "./internal/Fields.ts";
 import { planned, plannedString, UNKNOWN } from "./internal/Plan.ts";
 import { captureServices } from "./internal/Services.ts";
@@ -307,7 +307,7 @@ export const WifiBroadcastProvider = () =>
 						}),
 					),
 
-				read: ({ olds, output }) =>
+				read: ({ olds, output, previous }) =>
 					run(
 						Effect.gen(function* () {
 							if (output !== undefined) {
@@ -319,7 +319,10 @@ export const WifiBroadcastProvider = () =>
 							const [broadcast] = matching;
 							return broadcast === undefined || matching.length > 1
 								? undefined
-								: Unowned(yield* attributesOf(site.id, broadcast.id));
+								: unownedUnlessPrevious(
+										yield* attributesOf(site.id, broadcast.id),
+										previous?.wifiBroadcastId === broadcast.id,
+									);
 						}),
 					),
 

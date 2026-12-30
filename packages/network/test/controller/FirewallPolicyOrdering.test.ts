@@ -1,7 +1,7 @@
 import * as Sdk from "@alchemy-unifi/network-sdk";
 import { useSite } from "@alchemy-unifi/test-controller/vitest";
 import { expect } from "@effect/vitest";
-import * as Test from "alchemy/Test/Vitest";
+import * as Test from "@alchemy.run/test/Vitest";
 import * as Effect from "effect/Effect";
 import * as UnifiNetwork from "../../src/index.ts";
 import { sdk } from "./helpers.ts";

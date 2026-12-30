@@ -1,5 +1,4 @@
 import * as Sdk from "@alchemy-unifi/network-sdk";
-import { Unowned } from "alchemy/AdoptPolicy";
 import type { Diff } from "alchemy/Diff";
 import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
@@ -8,6 +7,7 @@ import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { withConnection } from "./Connection.ts";
+import { unownedUnlessPrevious } from "./internal/Adoption.ts";
 import { type DistributiveOmit, isCurrent, omitKeys } from "./internal/Fields.ts";
 import { plannedString, UNKNOWN } from "./internal/Plan.ts";
 import { captureServices } from "./internal/Services.ts";
@@ -235,7 +235,7 @@ export const TrafficMatchingListProvider = () =>
 						}),
 					),
 
-				read: ({ olds, output }) =>
+				read: ({ olds, output, previous }) =>
 					run(
 						Effect.gen(function* () {
 							if (output !== undefined) {
@@ -244,7 +244,12 @@ export const TrafficMatchingListProvider = () =>
 							}
 							const site = yield* resolveSite(olds.site);
 							const list = (yield* listTrafficMatchingLists(site.id)).find((l) => l.name === olds.name);
-							return list === undefined ? undefined : Unowned(toAttributes(site.id, list));
+							return list === undefined
+								? undefined
+								: unownedUnlessPrevious(
+										toAttributes(site.id, list),
+										previous?.trafficMatchingListId === list.id,
+									);
 						}),
 					),
 

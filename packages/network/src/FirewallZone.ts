@@ -1,11 +1,11 @@
 import * as Sdk from "@alchemy-unifi/network-sdk";
-import { Unowned } from "alchemy/AdoptPolicy";
 import type { Diff } from "alchemy/Diff";
 import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { withConnection } from "./Connection.ts";
+import { unownedUnlessPrevious } from "./internal/Adoption.ts";
 import { loadNetworks } from "./internal/Networks.ts";
 import { plannedString, UNKNOWN } from "./internal/Plan.ts";
 import { captureServices } from "./internal/Services.ts";
@@ -236,7 +236,7 @@ export const FirewallZoneProvider = () =>
 						}),
 					),
 
-				read: ({ olds, output }) =>
+				read: ({ olds, output, previous }) =>
 					run(
 						Effect.gen(function* () {
 							if (output !== undefined) {
@@ -247,7 +247,12 @@ export const FirewallZoneProvider = () =>
 							const zone = (yield* listFirewallZones(site.id)).find(
 								(z) => !isBuiltin(z) && z.name === olds.name,
 							);
-							return zone === undefined ? undefined : Unowned(toAttributes(site.id, zone));
+							return zone === undefined
+								? undefined
+								: unownedUnlessPrevious(
+										toAttributes(site.id, zone),
+										previous?.firewallZoneId === zone.id,
+									);
 						}),
 					),
 

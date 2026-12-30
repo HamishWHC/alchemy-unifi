@@ -1,5 +1,5 @@
-import type { SdkSpec } from "@distilled.cloud/core/codegen/generator";
-import { runGeneratorCli } from "@distilled.cloud/core/codegen/cli";
+import { runGeneratorCli } from "@distilled.cloud/dev/codegen/cli";
+import { RAW_RESPONSE_TRAIT, type SdkSpec } from "@distilled.cloud/dev/codegen/generator";
 
 /** The parts of a Smithy shape the pagination pass reads. */
 interface Shape {
@@ -18,21 +18,21 @@ const spec: SdkSpec = {
 	errorMatchersTrait: "com.distilled.openapi#errorMatchers",
 	extraBindings: [
 		{
-			trait: "com.distilled.openapi#rawResponse",
+			trait: RAW_RESPONSE_TRAIT,
 			binding: "rawResponse",
 			pipe: "T.RawResponse()",
 			rootPipe: "T.RawResponseRoot()",
 		},
 	],
 	memberTraitPipes: { [SENSITIVE_TRAIT]: "T.SensitiveValue" },
-	memberTsType: (m) =>
-		SENSITIVE_TRAIT in m.traits ? `string | Redacted.Redacted<string>${m.nullable ? " | null" : ""}` : undefined,
 	unionStyle: "untagged",
-	paginationProfiles: { token: { strategy: "paginateOffset", itemsFallback: "data" } },
+	paginationProfiles: {
+		token: { strategy: "paginateOffset", requires: () => ["inputToken", "items"], itemsFallback: "data" },
+	},
 	operationDecl: {
 		contextType: "UnifiNetworkOpContext",
 		commonErrorType: "UnifiNetworkOpError",
-		commonErrorClasses: ["UnknownUnifiNetworkError"],
+		serviceErrors: "UnifiNetworkServiceErrors",
 		protocol: "UnifiNetworkProtocol",
 		retry: "Retry.Retry",
 	},
@@ -48,6 +48,7 @@ const spec: SdkSpec = {
 
 runGeneratorCli({
 	description: "Generate the UniFi Network Effect SDK",
+	convert: () => import("./convert.ts"),
 	root: `${import.meta.dirname}/..`,
 	outDir: "src/services",
 	patchesDir: false,

@@ -1,11 +1,11 @@
 import * as Sdk from "@alchemy-unifi/network-sdk";
-import { Unowned } from "alchemy/AdoptPolicy";
 import type { Diff } from "alchemy/Diff";
 import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { withConnection } from "./Connection.ts";
+import { unownedUnlessPrevious } from "./internal/Adoption.ts";
 import { type DistributiveOmit, isCurrent, omitKeys } from "./internal/Fields.ts";
 import { plannedString, UNKNOWN } from "./internal/Plan.ts";
 import { captureServices } from "./internal/Services.ts";
@@ -162,7 +162,7 @@ export const DnsPolicyProvider = () =>
 						}),
 					),
 
-				read: ({ olds, output }) =>
+				read: ({ olds, output, previous }) =>
 					run(
 						Effect.gen(function* () {
 							if (output !== undefined) {
@@ -172,7 +172,12 @@ export const DnsPolicyProvider = () =>
 							const site = yield* resolveSite(olds.site);
 							const { site: _site, ...body } = olds;
 							const policy = findExisting(yield* listDnsPolicies(site.id), body);
-							return policy === undefined ? undefined : Unowned(toAttributes(site.id, policy));
+							return policy === undefined
+								? undefined
+								: unownedUnlessPrevious(
+										toAttributes(site.id, policy),
+										previous?.dnsPolicyId === policy.id,
+									);
 						}),
 					),
 

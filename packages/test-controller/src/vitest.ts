@@ -2,8 +2,10 @@
  * Vitest wiring. A project's `globalSetup` file re-exports {@link setup};
  * each controller test file calls {@link useSite}.
  */
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Layer from "effect/Layer";
 import * as Scope from "effect/Scope";
 import { afterAll, beforeAll, inject } from "vitest";
 import type { TestProject } from "vitest/node";
@@ -23,7 +25,7 @@ export const setup = async (project: TestProject) => {
 /**
  * A fresh site for this test file, deleted after its tests. Also points the
  * `UNIFI_*` environment variables at the controller and the site, which is
- * how Alchemy tests (`alchemy/Test/Vitest`) get credentials. Vitest runs each
+ * how Alchemy tests (`@alchemy.run/test/Vitest`) get credentials. Vitest runs each
  * file in its own worker, so the variables don't leak between files.
  *
  * Returns an accessor, usable once `beforeAll` has run.
@@ -48,3 +50,15 @@ export const useSite = (label: string): (() => { readonly controller: Controller
 		return current;
 	};
 };
+
+/**
+ * A `ConfigProvider` that reads `process.env` on every lookup. Effect's
+ * default one copies the environment on its first read, which can come before
+ * {@link useSite} sets the variables. A test's own code gets a fresh provider
+ * from Alchemy, but anything Alchemy builds outside it (a stack's state store)
+ * needs this to see the site.
+ */
+export const liveEnv = Layer.succeed(
+	ConfigProvider.ConfigProvider,
+	ConfigProvider.make((path) => Effect.suspend(() => ConfigProvider.fromEnvRecord({ ...process.env }).load(path))),
+);

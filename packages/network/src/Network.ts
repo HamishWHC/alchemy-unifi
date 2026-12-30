@@ -1,5 +1,4 @@
 import * as Sdk from "@alchemy-unifi/network-sdk";
-import { Unowned } from "alchemy/AdoptPolicy";
 import type { Diff } from "alchemy/Diff";
 import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
@@ -8,6 +7,7 @@ import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import { withConnection } from "./Connection.ts";
 import { type FirewallZoneReference, resolveFirewallZone } from "./FirewallZone.ts";
+import { unownedUnlessPrevious } from "./internal/Adoption.ts";
 import { type DistributiveOmit, isCurrent, omitKeys } from "./internal/Fields.ts";
 import { loadNetworks } from "./internal/Networks.ts";
 import { planned, plannedString, UNKNOWN } from "./internal/Plan.ts";
@@ -388,7 +388,7 @@ export const NetworkProvider = () =>
 						}),
 					),
 
-				read: ({ olds, output }) =>
+				read: ({ olds, output, previous }) =>
 					run(
 						Effect.gen(function* () {
 							if (output !== undefined) {
@@ -400,7 +400,10 @@ export const NetworkProvider = () =>
 							const network = (yield* listNetworks(site.id)).find((n) => n.vlanId === olds.vlanId);
 							return network === undefined
 								? undefined
-								: Unowned(yield* attributesOf(site.id, network.id));
+								: unownedUnlessPrevious(
+										yield* attributesOf(site.id, network.id),
+										previous?.networkId === network.id,
+									);
 						}),
 					),
 
