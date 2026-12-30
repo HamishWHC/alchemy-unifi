@@ -114,6 +114,36 @@ test.provider("creates a policy with list and network references, plans no chang
 	}),
 );
 
+test.provider("matches a named protocol on IPv4 only, and plans no change", (stack) =>
+	Effect.gen(function* () {
+		const props = block("TCP only", {
+			action: { type: "ALLOW", allowReturnTraffic: true },
+			destination: {
+				zone: DMZ,
+				trafficFilter: {
+					type: "IP_ADDRESS",
+					ipAddressFilter: {
+						type: "IP_ADDRESSES",
+						matchOpposite: false,
+						items: [{ type: "IP_ADDRESS", value: "192.168.2.32" }],
+					},
+					portFilter: { type: "PORTS", matchOpposite: false, items: [{ type: "PORT_NUMBER", value: 443 }] },
+				},
+			},
+			ipProtocolScope: {
+				ipVersion: "IPV4",
+				protocolFilter: { type: "NAMED_PROTOCOL", matchOpposite: false, protocol: { name: "TCP" } },
+			},
+		});
+		const created = (yield* stack.deploy(policy(props))).policy;
+		expect((yield* getPolicy(created.firewallPolicyId)).ipProtocolScope).toEqual({
+			ipVersion: "IPV4",
+			protocolFilter: { type: "NAMED_PROTOCOL", matchOpposite: false, protocol: { name: "TCP" } },
+		});
+		expect((yield* stack.plan(policy(props))).resources["policy"]?.action).toBe("noop");
+	}),
+);
+
 test.provider("removes criteria left out of props, and moves zones in place", (stack) =>
 	Effect.gen(function* () {
 		const created = (yield* stack.deploy(filtered(true))).policy;

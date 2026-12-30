@@ -7,8 +7,9 @@
  * - polymorphic types use Java-style `discriminator.mapping` on a base schema
  *   whose subtypes `allOf` it. The converter ignores the mapping, so the base
  *   is split into `<Name>Base` and `<Name>` becomes a `oneOf` of its subtypes,
- *   each with its discriminator pinned to a literal. The literal comes first
- *   because the converter keeps the first definition of a merged member.
+ *   each with its discriminator pinned to a literal: the tags that map to it
+ *   (often several). The literal comes first because the converter keeps the
+ *   first definition of a merged member.
  */
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type JsonObject = { [key: string]: Json };
@@ -79,16 +80,23 @@ const expandDiscriminators = (schemas: JsonObject) => {
 		const { discriminator: _, ...base } = schema;
 		schemas[baseName] = base;
 
-		const variants: Json[] = [];
+		// Several tags can map to one subtype (every plain protocol name to one
+		// "default" schema, say), so a subtype's literal lists all of its tags.
+		const tagsByVariant = new Map<string, string[]>();
 		for (const [tag, ref] of Object.entries(mapping)) {
 			if (typeof ref !== "string") continue;
 			const variantName = ref.slice(refPrefix.length);
+			tagsByVariant.set(variantName, [...(tagsByVariant.get(variantName) ?? []), tag]);
+		}
+
+		const variants: Json[] = [];
+		for (const [variantName, tags] of tagsByVariant) {
 			const variant = mapRefs(schemas[variantName] ?? null, (n) => (n === name ? baseName : n));
 			if (!isObject(variant)) continue;
 			const literal: Json = {
 				type: "object",
 				required: [propertyName],
-				properties: { [propertyName]: { type: "string", enum: [tag] } },
+				properties: { [propertyName]: { type: "string", enum: tags } },
 			};
 			const { allOf, ...rest } = variant;
 			schemas[variantName] = Array.isArray(allOf)

@@ -21,7 +21,7 @@ UniFi's published spec trips up the converter in two ways.
 2. **Polymorphism** is Java-style: a base schema carries `discriminator.mapping`, and its subtypes `allOf` the base. The converter ignores the mapping, which would turn every polymorphic type into `unknown`. Instead:
     - the base becomes `<Name>Base`;
     - `<Name>` becomes a `oneOf` of its subtypes;
-    - each subtype gets its discriminator pinned to a literal enum.
+    - each subtype gets its discriminator pinned to a literal enum of every tag that maps to it. Several tags often share one subtype (each plain protocol name in a firewall policy's `NAMED_PROTOCOL` filter maps to one "default" schema), so the enum can't be just one tag.
 
     The literal goes **first** in the subtype's `allOf`, because the converter keeps the first definition of a merged member.
 
