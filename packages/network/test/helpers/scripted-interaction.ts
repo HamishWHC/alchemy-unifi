@@ -31,8 +31,11 @@ export const scriptedInteraction = (answers: Record<string, unknown>) => {
 		lookup({ kind, message: options.message }).pipe(
 			Effect.filterOrElse(Predicate.isString, () => Effect.die(`expected a string for: ${options.message}`)),
 		);
+	const base = Interaction.makeNonInteractive();
 	const service: Interaction.Interaction["Service"] = {
+		...base,
 		output: {
+			print: () => Effect.void,
 			info: () => Effect.void,
 			success: () => Effect.void,
 			warning: () => Effect.void,
@@ -64,8 +67,9 @@ export const scriptedInteraction = (answers: Record<string, unknown>) => {
 							.map((o) => o.value),
 					),
 				),
-			awaitExternal: () => Effect.die("unexpected external authorization"),
+			screen: () => Effect.die("unexpected screen"),
 		},
+		browserLogin: () => Effect.die("unexpected browser login"),
 		task: (_options, effect) => effect,
 	};
 	return { service, prompts };

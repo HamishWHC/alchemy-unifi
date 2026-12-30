@@ -86,7 +86,7 @@ const LegacySites = Schema.Struct({ data: Schema.Array(LegacySite) });
 const adminSession = Effect.gen(function* () {
 	const dispatcher = yield* NodeHttpClient.makeDispatcherOptions({ connect: { rejectUnauthorized: false } });
 	const base = yield* NodeHttpClient.makeUndici.pipe(Effect.provideService(NodeHttpClient.Dispatcher, dispatcher));
-	const cookies = yield* Ref.make(Cookies.empty);
+	const cookies = yield* Ref.make<ReadonlyArray<Cookies.Cookie>>([]);
 	const client = base.pipe(
 		HttpClient.mapRequest(HttpClientRequest.prependUrl(ADMIN_URL)),
 		HttpClient.filterStatusOk,

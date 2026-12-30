@@ -26,8 +26,10 @@ peers="$(node -p 'Object.entries(require("./packages/network/package.json").peer
 
 cp -R scripts/smoke/project/. "$work/project"
 cd "$work/project"
+# @types/react: alchemy's declarations import React's types (its terminal UI)
+# without declaring the package, so a strict typecheck needs them installed.
 # shellcheck disable=SC2086 # peers is a list
-npm install --no-audit --no-fund --loglevel=error "$work"/*.tgz $peers typescript @types/node
+npm install --no-audit --no-fund --loglevel=error "$work"/*.tgz $peers typescript @types/node @types/react
 node "$root/scripts/smoke/examples.ts" examples
 npx tsc -p tsconfig.json
 echo "smoke: typecheck passed (the stack and every docs example)"

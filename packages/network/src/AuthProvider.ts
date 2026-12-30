@@ -285,185 +285,163 @@ const details = (profileName: string, config: UnifiNetworkAuthConfig) =>
 		return { lines };
 	});
 
+/**
+ * Lists the console's sites and, if there are several, lets the user
+ * pick the default (remembering `current`). A single site isn't stored.
+ */
+const pickSite = (connection: Connection, current: string | undefined) =>
+	Effect.gen(function* () {
+		const { applicationVersion, sites } = yield* withEstablished(connection, (established) =>
+			Sdk.getSiteOverviewPage({ limit: 200 }).pipe(
+				Effect.provide(established.services),
+				Effect.map((page) => ({
+					applicationVersion: established.applicationVersion,
+					sites: page.data,
+				})),
+			),
+		);
+		yield* Interaction.info(`Connected to UniFi Network ${applicationVersion}.`);
+		const [only] = sites;
+		if (only === undefined) return yield* authError("the console has no sites.");
+		if (sites.length === 1) {
+			yield* Interaction.info(`The console has one site, ${only.name}; resources will use it.`);
+			return undefined;
+		}
+		return yield* Interaction.select({
+			message: "Default site",
+			searchable: true,
+			...(current !== undefined && sites.some((s) => s.internalReference === current)
+				? { initialValue: current }
+				: {}),
+			options: sites.map((s) => ({
+				value: s.internalReference,
+				label: s.name,
+				description: s.internalReference,
+			})),
+		}).pipe(mapPromptCancellation);
+	});
+
+const promptApiKey = (message: string, description: string) =>
+	Interaction.password({ message, description, validate: required }).pipe(
+		mapPromptCancellation,
+		Effect.map(Redacted.make),
+	);
+
+const configureLocal = (current: UnifiNetworkAuthConfig | undefined) =>
+	Effect.gen(function* () {
+		const url = yield* Interaction.text({
+			message: "Console URL",
+			description: "The console's or self-hosted controller's address on your network.",
+			placeholder: "https://192.168.1.1",
+			...(current?.method === "local" ? { defaultValue: current.url } : {}),
+			validate: validateUrl,
+		}).pipe(
+			mapPromptCancellation,
+			Effect.map((value) => parseConsoleUrl(value) ?? value),
+		);
+		const apiKey = yield* promptApiKey("API key", "Create one in UniFi Network under Settings → Integrations.");
+
+		let tls: { certFingerprint?: string; insecure?: boolean } = {};
+		if (url.startsWith("https:")) {
+			const cert = yield* UnifiHttpClient.inspectCertificate(url).pipe(
+				Effect.mapError((error) => authError(`could not connect to ${url}: ${describeError(error)}`, error)),
+			);
+			if (cert.trusted) {
+				yield* Interaction.info("The console's certificate is publicly trusted; it will be verified normally.");
+			} else {
+				const choice = yield* Interaction.select({
+					message: `${url} presents an untrusted certificate (${cert.subject}, valid until ${cert.validTo})`,
+					options: [
+						{
+							value: "pin" as const,
+							label: "Pin this certificate",
+							description: `SHA-256 ${cert.fingerprint}. Check it matches the console's before choosing this.`,
+						},
+						{
+							value: "insecure" as const,
+							label: "Skip verification",
+							description:
+								"Accept any certificate. Anyone on the network path could intercept the API key.",
+						},
+					],
+				}).pipe(mapPromptCancellation);
+				tls = choice === "pin" ? { certFingerprint: cert.fingerprint } : { insecure: true };
+			}
+		}
+
+		const resolved = yield* resolve({ method: "local", url, apiKey, ...tls }, "entered values");
+		const site = yield* pickSite(resolved.connection, current?.site);
+		return toConfig({ ...resolved, site });
+	});
+
+const configureRemote = (current: UnifiNetworkAuthConfig | undefined) =>
+	Effect.gen(function* () {
+		const apiKey = yield* promptApiKey("Site Manager API key", "Create one at unifi.ui.com under API.");
+		const consoles = yield* Effect.scoped(
+			UnifiHttpClient.make().pipe(
+				Effect.flatMap((client) =>
+					SiteManager.listConsoles(apiKey).pipe(Effect.provideService(HttpClient.HttpClient, client)),
+				),
+			),
+		).pipe(Effect.mapError((error) => authError(`could not list consoles: ${describeError(error)}`, error)));
+		const [only] = consoles;
+		if (only === undefined) return yield* authError("this API key can't see any consoles.");
+		const consoleId =
+			consoles.length === 1
+				? only.id
+				: yield* Interaction.select({
+						message: "Console",
+						searchable: true,
+						...(current?.method === "remote" && consoles.some((c) => c.id === current.consoleId)
+							? { initialValue: current.consoleId }
+							: {}),
+						options: consoles.map((c) => ({
+							value: c.id,
+							label: c.name,
+							description: c.type === undefined ? c.id : `${c.type} · ${c.id}`,
+						})),
+					}).pipe(mapPromptCancellation);
+		if (consoles.length === 1) yield* Interaction.info(`Using console ${only.name}.`);
+		const resolved = yield* resolve({ method: "remote", consoleId, apiKey }, "entered values");
+		const site = yield* pickSite(resolved.connection, current?.site);
+		return toConfig({ ...resolved, site });
+	});
+
+const configure = (_profileName: string, current?: UnifiNetworkAuthConfig) =>
+	Effect.gen(function* () {
+		const method = yield* Interaction.select({
+			message: "How should Alchemy reach the console?",
+			initialValue: current?.method ?? ("local" as const),
+			options: [
+				{
+					value: "local" as const,
+					label: "Directly",
+					description: "the console's or controller's URL on your network",
+				},
+				{
+					value: "remote" as const,
+					label: "Through ui.com",
+					description: "the api.ui.com cloud connector, from anywhere",
+				},
+			],
+		}).pipe(mapPromptCancellation);
+		const config = yield* method === "local" ? configureLocal(current) : configureRemote(current);
+		yield* Interaction.success(`${NAME}: credentials saved.`);
+		return config;
+	});
+
 export const UnifiNetworkAuth = AuthProviderLayer<UnifiNetworkAuthConfig, ResolvedCredentials>()(
 	NAME,
-	Effect.gen(function* () {
-		const interaction = Interaction.accessors;
-
-		/**
-		 * Lists the console's sites and, if there are several, lets the user
-		 * pick the default (remembering `current`). A single site isn't stored.
-		 */
-		const pickSite = (connection: Connection, current: string | undefined) =>
-			Effect.gen(function* () {
-				const { applicationVersion, sites } = yield* withEstablished(connection, (established) =>
-					Sdk.getSiteOverviewPage({ limit: 200 }).pipe(
-						Effect.provide(established.services),
-						Effect.map((page) => ({
-							applicationVersion: established.applicationVersion,
-							sites: page.data,
-						})),
-					),
-				);
-				yield* interaction.output.info(`Connected to UniFi Network ${applicationVersion}.`);
-				const [only] = sites;
-				if (only === undefined) return yield* authError("the console has no sites.");
-				if (sites.length === 1) {
-					yield* interaction.output.info(`The console has one site, ${only.name}; resources will use it.`);
-					return undefined;
-				}
-				return yield* interaction.prompt
-					.select({
-						message: "Default site",
-						searchable: true,
-						...(current !== undefined && sites.some((s) => s.internalReference === current)
-							? { initialValue: current }
-							: {}),
-						options: sites.map((s) => ({
-							value: s.internalReference,
-							label: s.name,
-							description: s.internalReference,
-						})),
-					})
-					.pipe(mapPromptCancellation);
-			});
-
-		const promptApiKey = (message: string, description: string) =>
-			interaction.prompt
-				.password({ message, description, validate: required })
-				.pipe(mapPromptCancellation, Effect.map(Redacted.make));
-
-		const configureLocal = (current: UnifiNetworkAuthConfig | undefined) =>
-			Effect.gen(function* () {
-				const url = yield* interaction.prompt
-					.text({
-						message: "Console URL",
-						description: "The console's or self-hosted controller's address on your network.",
-						placeholder: "https://192.168.1.1",
-						...(current?.method === "local" ? { defaultValue: current.url } : {}),
-						validate: validateUrl,
-					})
-					.pipe(
-						mapPromptCancellation,
-						Effect.map((value) => parseConsoleUrl(value) ?? value),
-					);
-				const apiKey = yield* promptApiKey(
-					"API key",
-					"Create one in UniFi Network under Settings → Integrations.",
-				);
-
-				let tls: { certFingerprint?: string; insecure?: boolean } = {};
-				if (url.startsWith("https:")) {
-					const cert = yield* UnifiHttpClient.inspectCertificate(url).pipe(
-						Effect.mapError((error) =>
-							authError(`could not connect to ${url}: ${describeError(error)}`, error),
-						),
-					);
-					if (cert.trusted) {
-						yield* interaction.output.info(
-							"The console's certificate is publicly trusted; it will be verified normally.",
-						);
-					} else {
-						const choice = yield* interaction.prompt
-							.select({
-								message: `${url} presents an untrusted certificate (${cert.subject}, valid until ${cert.validTo})`,
-								options: [
-									{
-										value: "pin" as const,
-										label: "Pin this certificate",
-										description: `SHA-256 ${cert.fingerprint}. Check it matches the console's before choosing this.`,
-									},
-									{
-										value: "insecure" as const,
-										label: "Skip verification",
-										description:
-											"Accept any certificate. Anyone on the network path could intercept the API key.",
-									},
-								],
-							})
-							.pipe(mapPromptCancellation);
-						tls = choice === "pin" ? { certFingerprint: cert.fingerprint } : { insecure: true };
-					}
-				}
-
-				const resolved = yield* resolve({ method: "local", url, apiKey, ...tls }, "entered values");
-				const site = yield* pickSite(resolved.connection, current?.site);
-				return toConfig({ ...resolved, site });
-			});
-
-		const configureRemote = (current: UnifiNetworkAuthConfig | undefined) =>
-			Effect.gen(function* () {
-				const apiKey = yield* promptApiKey("Site Manager API key", "Create one at unifi.ui.com under API.");
-				const consoles = yield* Effect.scoped(
-					UnifiHttpClient.make().pipe(
-						Effect.flatMap((client) =>
-							SiteManager.listConsoles(apiKey).pipe(Effect.provideService(HttpClient.HttpClient, client)),
-						),
-					),
-				).pipe(
-					Effect.mapError((error) => authError(`could not list consoles: ${describeError(error)}`, error)),
-				);
-				const [only] = consoles;
-				if (only === undefined) return yield* authError("this API key can't see any consoles.");
-				const consoleId =
-					consoles.length === 1
-						? only.id
-						: yield* interaction.prompt
-								.select({
-									message: "Console",
-									searchable: true,
-									...(current?.method === "remote" && consoles.some((c) => c.id === current.consoleId)
-										? { initialValue: current.consoleId }
-										: {}),
-									options: consoles.map((c) => ({
-										value: c.id,
-										label: c.name,
-										description: c.type === undefined ? c.id : `${c.type} · ${c.id}`,
-									})),
-								})
-								.pipe(mapPromptCancellation);
-				if (consoles.length === 1) yield* interaction.output.info(`Using console ${only.name}.`);
-				const resolved = yield* resolve({ method: "remote", consoleId, apiKey }, "entered values");
-				const site = yield* pickSite(resolved.connection, current?.site);
-				return toConfig({ ...resolved, site });
-			});
-
-		const configure = (_profileName: string, current?: UnifiNetworkAuthConfig) =>
-			Effect.gen(function* () {
-				const method = yield* interaction.prompt
-					.select({
-						message: "How should Alchemy reach the console?",
-						initialValue: current?.method ?? ("local" as const),
-						options: [
-							{
-								value: "local" as const,
-								label: "Directly",
-								description: "the console's or controller's URL on your network",
-							},
-							{
-								value: "remote" as const,
-								label: "Through ui.com",
-								description: "the api.ui.com cloud connector, from anywhere",
-							},
-						],
-					})
-					.pipe(mapPromptCancellation);
-				const config = yield* method === "local" ? configureLocal(current) : configureRemote(current);
-				yield* interaction.output.success(`${NAME}: credentials saved.`);
-				return config;
-			});
-
-		return {
-			configSchema: UnifiNetworkAuthConfigSchema,
-			configure,
-			configureWith,
-			configureMethods,
-			login: (_profileName: string, config: UnifiNetworkAuthConfig) => Effect.succeed(config),
-			logout: () => Effect.void,
-			details,
-			read: fromConfig,
-			readEnvironment,
-			environment,
-		};
+	Effect.succeed({
+		configSchema: UnifiNetworkAuthConfigSchema,
+		configure,
+		configureWith,
+		configureMethods,
+		login: (_profileName: string, config: UnifiNetworkAuthConfig) => Effect.succeed(config),
+		logout: () => Effect.void,
+		details,
+		read: fromConfig,
+		readEnvironment,
+		environment,
 	}),
 );

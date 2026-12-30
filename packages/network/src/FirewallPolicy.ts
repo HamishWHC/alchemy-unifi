@@ -1,5 +1,4 @@
 import * as Sdk from "@alchemy-unifi/network-sdk";
-import { Unowned } from "alchemy/AdoptPolicy";
 import type { Diff } from "alchemy/Diff";
 import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
@@ -7,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { withConnection } from "./Connection.ts";
 import { type FirewallZoneReference, resolveFirewallZone } from "./FirewallZone.ts";
+import { unownedUnlessPrevious } from "./internal/Adoption.ts";
 import { isCurrent, omitKeys, sortArrays } from "./internal/Fields.ts";
 import { plannedString, UNKNOWN } from "./internal/Plan.ts";
 import { captureServices } from "./internal/Services.ts";
@@ -452,7 +452,7 @@ export const FirewallPolicyProvider = () =>
 						}),
 					),
 
-				read: ({ olds, output }) =>
+				read: ({ olds, output, previous }) =>
 					run(
 						Effect.gen(function* () {
 							if (output !== undefined) {
@@ -471,7 +471,10 @@ export const FirewallPolicyProvider = () =>
 							const [policy] = matching;
 							return policy === undefined || matching.length > 1
 								? undefined
-								: Unowned(toAttributes(site.id, policy));
+								: unownedUnlessPrevious(
+										toAttributes(site.id, policy),
+										previous?.firewallPolicyId === policy.id,
+									);
 						}),
 					),
 

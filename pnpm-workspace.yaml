@@ -2,31 +2,22 @@ linkWorkspacePackages: true
 packages:
   - "packages/*"
 catalog:
-  "@distilled.cloud/core": ^1.0.0-rc.17
-  "@effect/platform-node": ^4.0.6
+  "@alchemy.run/test": 2.0.0-beta.88
+  "@distilled.cloud/core": ^1.0.0-rc.25
+  "@distilled.cloud/dev": ^1.0.0-rc.25
+  "@effect/platform-node": ^4.2.2
   "@effect/tsgo": ^0.56.1
-  "@effect/vitest": ^4.0.6
+  "@effect/vitest": ^4.2.2
   "@total-typescript/ts-reset": ^0.6.1
   "@types/node": ^24.0.0
-  alchemy: ^2.0.0-beta.84
-  effect: ^4.0.6
+  alchemy: ^2.0.0-beta.88
+  effect: ^4.2.2
   oxfmt: ^0.74.0
   oxlint: ^1.89.0
   rolldown: ^1.2.13
   tsdown: ^0.23.2
   typescript: 7.1.0-beta
   vitest: ^5.0.5
-# distilled's codegen imports these without declaring them.
-packageExtensions:
-  "@distilled.cloud/core":
-    peerDependencies:
-      "@effect/platform-node": "*"
-      rolldown: "*"
-    peerDependenciesMeta:
-      "@effect/platform-node":
-        optional: true
-      rolldown:
-        optional: true
 allowBuilds:
   esbuild: true
   lefthook: true

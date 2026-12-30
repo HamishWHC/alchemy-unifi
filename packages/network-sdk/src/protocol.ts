@@ -1,20 +1,17 @@
-import type * as API from "@distilled.cloud/core/api";
-import type { API_ERRORS, ConfigError } from "@distilled.cloud/core/errors";
-import { makeRestProtocol, type RestErrorEnvelope } from "@distilled.cloud/core/protocol-rest";
-import * as Effect from "effect/Effect";
+import type { ErrorOf } from "@distilled.cloud/core/protocol";
+import { restProtocol, unknownErrorProps, type RestErrorEnvelope } from "@distilled.cloud/core/protocol-rest";
 import type * as HttpClient from "effect/http/HttpClient";
-import type * as HttpClientError from "effect/http/HttpClientError";
-import type * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
-import { Credentials, type Config } from "./credentials.ts";
-import { UnifiNetworkParseError, UnknownUnifiNetworkError } from "./errors.ts";
+import { Credentials } from "./credentials.ts";
+import { UnifiNetworkParseError, UnknownUnifiNetworkError, type UnifiNetworkServiceError } from "./errors.ts";
 
-export type UnifiNetworkOpError =
-	| InstanceType<(typeof API_ERRORS)[number]>
-	| UnknownUnifiNetworkError
-	| ConfigError
-	| HttpClientError.HttpClientError
-	| UnifiNetworkParseError;
+/**
+ * What every generated operation fails with besides its own errors: the
+ * service's errors, and the protocol's (its type carries what its code fails
+ * with: core's REST errors, an unmatched response and a body that doesn't
+ * match its schema).
+ */
+export type UnifiNetworkOpError = UnifiNetworkServiceError | ErrorOf<typeof UnifiNetworkProtocol>;
 
 export type UnifiNetworkOpContext = Credentials | HttpClient.HttpClient;
 
@@ -35,12 +32,11 @@ const errorEnvelope = (body: unknown): RestErrorEnvelope | undefined => {
 	return { ...(code === undefined ? {} : { code }), ...(message === undefined ? {} : { message }) };
 };
 
-export const UnifiNetworkProtocol: Layer.Layer<API.Protocol> = makeRestProtocol<Config>({
-	credentials: Effect.flatMap(Credentials, (resolve) => resolve),
+export const UnifiNetworkProtocol = /*@__PURE__*/ restProtocol({
+	credentials: Credentials,
 	baseUrl: (creds) => creds.baseUrl,
 	headers: (creds) => ({ "X-API-KEY": Redacted.value(creds.apiKey) }),
 	errorEnvelope,
-	unknownError: ({ code, message, body }) =>
-		new UnknownUnifiNetworkError({ code: code === undefined ? undefined : String(code), message, body }),
+	unknownError: (info) => new UnknownUnifiNetworkError(unknownErrorProps(info)),
 	parseError: ({ body, cause }) => new UnifiNetworkParseError({ body, cause }),
 });

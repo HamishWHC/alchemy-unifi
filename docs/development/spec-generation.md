@@ -5,11 +5,13 @@
 ```text
 openapi/network-10.6.106.json
    │  scripts/normalise-spec.ts   (fixes for the published spec, run as convert's preprocess hook)
-   │  scripts/convert.ts          distilled OpenAPI → Smithy  ⇒ .generated-specs/network.json (gitignored)
+   │  scripts/convert.ts          distilled OpenAPI → Smithy  (run by generate.ts; the model stays in memory)
    │  scripts/generate.ts         distilled Smithy → Effect   ⇒ src/services/*.ts (committed)
    ▼
 oxfmt package.json                (the generator stamps `distilled.generatedAt` into it)
 ```
+
+distilled's codegen is the dev dependency `@distilled.cloud/dev` (`codegen/openapi-cli`, `codegen/cli`, `codegen/generator`); the runtime it generates against is `@distilled.cloud/core`. Keep the two on the same version.
 
 Generation is deterministic: two runs produce byte-identical output. Only the generated TypeScript is committed, so spec or normaliser changes show up as diffs in `src/services`.
 
@@ -31,7 +33,8 @@ UniFi's published spec trips up the converter in two ways.
 - Offset pagination:
     - List operations whose input has `offset` and whose output has `totalCount` and `data` get the `smithy.api#paginated` trait.
     - The trait's `mode` is `"token"`, because the trait type only accepts known modes. That mode is mapped to our own `paginateOffset` strategy.
-- Sensitive members get `T.SensitiveValue` and accept `string | Redacted<string>`.
+- Sensitive members (Wi-Fi passphrases) get `T.SensitiveValue`. distilled types them as `Redacted<string>`, in requests and responses.
+- Operations list `UnifiNetworkServiceErrors` (`src/errors.ts`) as their service errors. What the protocol fails with (an unmatched response, a body that doesn't match its schema, core's REST errors) reaches them through `UnifiNetworkProtocol`'s type.
 - Output goes to `src/services`. The hand-written files beside it follow distilled's layout (see [sdk.md](sdk.md)).
 
 ## Fixing the spec
@@ -39,7 +42,7 @@ UniFi's published spec trips up the converter in two ways.
 Never edit `src/services`; changes there are lost on the next generate.
 
 - **Structural problems** affecting many schemas (naming, polymorphism) belong in `normalise-spec.ts`.
-- **Targeted fixes** use distilled's patch mechanism: RFC-6902 operations in `packages/network-sdk/patches/`, picked up by `convert.ts` (distilled's default `patchesDir`). Examples are adding a schema to an untyped member, marking a field required, or adding a typed error response. Patches target the converted Smithy model (`/shapes/...`), not the OpenAPI spec, and a patch whose path no longer resolves fails generation.
+- **Targeted fixes** use distilled's patch mechanism: RFC-6902 operations in `packages/network-sdk/patches/`, picked up by convert (distilled's default `patchesDir`). Examples are adding a schema to an untyped member, marking a field required, or adding a typed error response. Patches target the converted Smithy model (`/shapes/...`), not the OpenAPI spec, and a patch whose path no longer resolves fails generation.
 
 ## Bumping the spec
 

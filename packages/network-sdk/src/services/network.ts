@@ -5,13 +5,26 @@ import * as API from "@distilled.cloud/core/api";
 import * as T from "../traits.ts";
 import { UnifiNetworkProtocol, type UnifiNetworkOpError, type UnifiNetworkOpContext } from "../protocol.ts";
 import { paginateOffset } from "../pagination.ts";
-import { UnknownUnifiNetworkError } from "../errors.ts";
+import { UnifiNetworkServiceErrors } from "../errors.ts";
 import * as Retry from "../retry.ts";
 import * as __L from "@distilled.cloud/core/schema-lite";
 // Schema table, filled on first reach (see __S at the end).
 const __s: any[] = [];
 
 export type { UnifiNetworkOpError, UnifiNetworkOpContext };
+
+/** Span facts shared by every operation (com.distilled.telemetry#service). */
+const TELEMETRY = {
+	system: "@alchemy-unifi/network-sdk-api",
+	responseHeaders: [
+		{ header: "x-request-id", name: "http.response.header.x-request-id", transform: "list" },
+		{ header: "request-id", name: "http.response.header.request-id", transform: "list" },
+	],
+	prefix: "@alchemyUnifi/networkSdk",
+	service: "UnifiNetwork",
+	labels: "@alchemy_unifi/network_sdk",
+	propagate: "w3c",
+} as const;
 
 export interface AdoptDeviceRequest {
 	siteId: string;
@@ -33,8 +46,8 @@ export interface SwitchingFeatureOverview {
 	lags: SwitchingFeatureOverviewLagsList;
 }
 export interface DeviceFeatures {
-	accessPoint?: unknown;
-	switching?: SwitchingFeatureOverview;
+	accessPoint?: unknown | undefined;
+	switching?: SwitchingFeatureOverview | undefined;
 }
 export type PortOverviewConnector = "RJ45" | "SFP" | "SFPPLUS" | "SFP28" | "QSFP28";
 export type PortPoEOverviewStandard = "802.3af" | "802.3at" | "802.3bt";
@@ -54,8 +67,8 @@ export interface PortOverview {
 	connector: PortOverviewConnector;
 	idx: number;
 	maxSpeedMbps: number;
-	poe?: PortPoEOverview;
-	speedMbps?: number;
+	poe?: PortPoEOverview | undefined;
+	speedMbps?: number | undefined;
 	state: PortOverviewState;
 }
 export type DevicePhysicalInterfacesPortsList = Array<PortOverview>;
@@ -69,15 +82,15 @@ export type WirelessRadioOverviewWlanStandard =
 	| "802.11ax"
 	| "802.11be";
 export interface WirelessRadioOverview {
-	channel?: number;
+	channel?: number | undefined;
 	channelWidthMHz: number;
 	frequencyGHz: WirelessRadioOverviewFrequencyGHz;
 	wlanStandard: WirelessRadioOverviewWlanStandard;
 }
 export type DevicePhysicalInterfacesRadiosList = Array<WirelessRadioOverview>;
 export interface DevicePhysicalInterfaces {
-	ports?: DevicePhysicalInterfacesPortsList;
-	radios?: DevicePhysicalInterfacesRadiosList;
+	ports?: DevicePhysicalInterfacesPortsList | undefined;
+	radios?: DevicePhysicalInterfacesRadiosList | undefined;
 }
 export type AdoptedDeviceDetailsState =
 	| "ONLINE"
@@ -95,21 +108,21 @@ export interface DeviceUplinkInterfaceOverview {
 	deviceId: string;
 }
 export interface AdoptedDeviceDetails {
-	adoptedAt?: string;
+	adoptedAt?: string | undefined;
 	configurationId: string;
 	features: DeviceFeatures;
 	firmwareUpdatable: boolean;
-	firmwareVersion?: string;
+	firmwareVersion?: string | undefined;
 	id: string;
 	interfaces: DevicePhysicalInterfaces;
 	ipAddress: string;
 	macAddress: string;
 	model: string;
 	name: string;
-	provisionedAt?: string;
+	provisionedAt?: string | undefined;
 	state: AdoptedDeviceDetailsState;
 	supported: boolean;
-	uplink?: DeviceUplinkInterfaceOverview;
+	uplink?: DeviceUplinkInterfaceOverview | undefined;
 }
 export type IntegrationIpAclRuleCreateUpdateDtoType = "IPV4";
 /** ACL rule action */
@@ -132,20 +145,20 @@ export interface IntegrationIpAclRuleCreateUpdateDto {
 	/** ACL rule action */
 	action: IntegrationIpAclRuleCreateUpdateDtoAction | (string & {});
 	/** ACL rule description */
-	description?: string;
+	description?: string | undefined;
 	/** Traffic destination filter */
-	destinationFilter?: unknown;
+	destinationFilter?: unknown | undefined;
 	enabled: boolean;
 	/** IDs of the Switch-capable devices used to enforce the ACL rule. When null, the rule will be provisioned to all switches on the site. */
-	enforcingDeviceFilter?: IntegrationAclRuleDevicesFilterDto;
+	enforcingDeviceFilter?: IntegrationAclRuleDevicesFilterDto | undefined;
 	/** ACL rule index. This property is deprecated and has no effect. Use the dedicated ACL rule reordering endpoint. */
-	index?: number;
+	index?: number | undefined;
 	/** ACL rule name */
 	name: string;
 	/** Traffic source filter */
-	sourceFilter?: unknown;
+	sourceFilter?: unknown | undefined;
 	/** Protocols this ACL rule will be applied to. When null, the rule will be applied to all protocols. */
-	protocolFilter?: IntegrationIpAclRuleCreateUpdateDtoProtocolFilterList;
+	protocolFilter?: IntegrationIpAclRuleCreateUpdateDtoProtocolFilterList | undefined;
 }
 export type IntegrationMacAclRuleCreateUpdateDtoType = "MAC";
 /** ACL rule action */
@@ -155,18 +168,18 @@ export interface IntegrationMacAclRuleCreateUpdateDto {
 	/** ACL rule action */
 	action: IntegrationMacAclRuleCreateUpdateDtoAction | (string & {});
 	/** ACL rule description */
-	description?: string;
+	description?: string | undefined;
 	/** Traffic destination filter */
-	destinationFilter?: unknown;
+	destinationFilter?: unknown | undefined;
 	enabled: boolean;
 	/** IDs of the Switch-capable devices used to enforce the ACL rule. When null, the rule will be provisioned to all switches on the site. */
-	enforcingDeviceFilter?: IntegrationAclRuleDevicesFilterDto;
+	enforcingDeviceFilter?: IntegrationAclRuleDevicesFilterDto | undefined;
 	/** ACL rule index. This property is deprecated and has no effect. Use the dedicated ACL rule reordering endpoint. */
-	index?: number;
+	index?: number | undefined;
 	/** ACL rule name */
 	name: string;
 	/** Traffic source filter */
-	sourceFilter?: unknown;
+	sourceFilter?: unknown | undefined;
 	/** Network ID to which this ACL rule applies */
 	networkIdFilter: string;
 }
@@ -191,12 +204,12 @@ export interface IntegrationIpAclRuleDto {
 	/** ACL rule action */
 	action: IntegrationIpAclRuleDtoAction;
 	/** ACL rule description */
-	description?: string;
+	description?: string | undefined;
 	/** Traffic destination filter */
-	destinationFilter?: unknown;
+	destinationFilter?: unknown | undefined;
 	enabled: boolean;
 	/** IDs of the Switch-capable devices used to enforce the ACL rule. When null, the rule will be provisioned to all switches on the site. */
-	enforcingDeviceFilter?: IntegrationAclRuleDevicesFilterDto;
+	enforcingDeviceFilter?: IntegrationAclRuleDevicesFilterDto | undefined;
 	id: string;
 	/** ACL rule index. Lower index has higher priority */
 	index: number;
@@ -205,9 +218,9 @@ export interface IntegrationIpAclRuleDto {
 	/** ACL rule name */
 	name: string;
 	/** Traffic source filter */
-	sourceFilter?: unknown;
+	sourceFilter?: unknown | undefined;
 	/** Protocols this ACL rule will be applied to. When null, the rule will be applied to all protocols. */
-	protocolFilter?: IntegrationIpAclRuleDtoProtocolFilterList;
+	protocolFilter?: IntegrationIpAclRuleDtoProtocolFilterList | undefined;
 }
 export type IntegrationMacAclRuleDtoType = "MAC";
 /** ACL rule action */
@@ -217,12 +230,12 @@ export interface IntegrationMacAclRuleDto {
 	/** ACL rule action */
 	action: IntegrationMacAclRuleDtoAction;
 	/** ACL rule description */
-	description?: string;
+	description?: string | undefined;
 	/** Traffic destination filter */
-	destinationFilter?: unknown;
+	destinationFilter?: unknown | undefined;
 	enabled: boolean;
 	/** IDs of the Switch-capable devices used to enforce the ACL rule. When null, the rule will be provisioned to all switches on the site. */
-	enforcingDeviceFilter?: IntegrationAclRuleDevicesFilterDto;
+	enforcingDeviceFilter?: IntegrationAclRuleDevicesFilterDto | undefined;
 	id: string;
 	/** ACL rule index. Lower index has higher priority */
 	index: number;
@@ -231,7 +244,7 @@ export interface IntegrationMacAclRuleDto {
 	/** ACL rule name */
 	name: string;
 	/** Traffic source filter */
-	sourceFilter?: unknown;
+	sourceFilter?: unknown | undefined;
 	/** Network ID to which this ACL rule applies */
 	networkIdFilter: string;
 }
@@ -483,7 +496,7 @@ export interface IntegrationFirewallPolicyDestinationApplicationFilterDto {
 	/** Match destination traffic by DPI applications. */
 	applicationFilter: FirewallPolicyApplicationFilter;
 	/** Match destination traffic additionally by ports. If null, match all ports. */
-	portFilter?: FirewallPolicyPortFilter;
+	portFilter?: FirewallPolicyPortFilter | undefined;
 }
 export type IntegrationFirewallPolicyDestinationApplicationCategoryFilterDtoType = "APPLICATION_CATEGORY";
 /** Array of DPI Category IDs to match. */
@@ -497,7 +510,7 @@ export interface IntegrationFirewallPolicyDestinationApplicationCategoryFilterDt
 	/** Match destination traffic by DPI application categories. */
 	applicationCategoryFilter: FirewallPolicyApplicationCategoryFilter;
 	/** Match destination traffic additionally by ports. If null, match all ports. */
-	portFilter?: FirewallPolicyPortFilter;
+	portFilter?: FirewallPolicyPortFilter | undefined;
 }
 export type IntegrationFirewallPolicyDestinationDomainFilterDtoType = "DOMAIN";
 export type IntegrationFirewallPolicySpecificDomainFilterDtoType = "DOMAINS";
@@ -513,7 +526,7 @@ export interface IntegrationFirewallPolicyDestinationDomainFilterDto {
 	/** Match destination traffic by domains. */
 	domainFilter: IntegrationFirewallPolicySpecificDomainFilterDto;
 	/** Match destination traffic additionally by ports. If null, match all ports. */
-	portFilter?: FirewallPolicyPortFilter;
+	portFilter?: FirewallPolicyPortFilter | undefined;
 }
 export type IntegrationFirewallPolicyDestinationIpv6IidFilterDtoType = "IPV6_IID";
 export interface FirewallPolicyIPv6InterfaceIdentifierFilter {
@@ -527,7 +540,7 @@ export interface IntegrationFirewallPolicyDestinationIpv6IidFilterDto {
 	/** Match destination traffic by IPv6 interface identifier. */
 	ipv6IidFilter: FirewallPolicyIPv6InterfaceIdentifierFilter;
 	/** Match destination traffic additionally by ports. If null, match all ports. */
-	portFilter?: FirewallPolicyPortFilter;
+	portFilter?: FirewallPolicyPortFilter | undefined;
 }
 export type IntegrationFirewallPolicyDestinationIpAddressFilterDtoType = "IP_ADDRESS";
 export type IntegrationFirewallPolicySpecificIpAddressFilterDtoType = "IP_ADDRESSES";
@@ -581,7 +594,7 @@ export interface IntegrationFirewallPolicyDestinationIpAddressFilterDto {
 	/** Match destination traffic by IP addresses. */
 	ipAddressFilter: FirewallPolicyIPAddressFilter;
 	/** Match destination traffic additionally by ports. If null, match all ports. */
-	portFilter?: FirewallPolicyPortFilter;
+	portFilter?: FirewallPolicyPortFilter | undefined;
 }
 export type IntegrationFirewallPolicyDestinationNetworkFilterDtoType = "NETWORK";
 /** Array of Network IDs to match. */
@@ -597,7 +610,7 @@ export interface IntegrationFirewallPolicyDestinationNetworkFilterDto {
 	/** Match destination traffic by networks. */
 	networkFilter: FirewallPolicyNetworkFilter;
 	/** Match destination traffic additionally by ports. If null, match all ports. */
-	portFilter?: FirewallPolicyPortFilter;
+	portFilter?: FirewallPolicyPortFilter | undefined;
 }
 export type IntegrationFirewallPolicyDestinationPortFilterDtoType = "PORT";
 export interface IntegrationFirewallPolicyDestinationPortFilterDto {
@@ -864,7 +877,7 @@ export interface FirewallPolicyRegionFilter {
 export interface IntegrationFirewallPolicyDestinationRegionFilterDto {
 	type: IntegrationFirewallPolicyDestinationRegionFilterDtoType;
 	/** Match destination traffic additionally by ports. If null, match all ports. */
-	portFilter?: FirewallPolicyPortFilter;
+	portFilter?: FirewallPolicyPortFilter | undefined;
 	/** Match destination traffic by regions. */
 	regionFilter: FirewallPolicyRegionFilter;
 }
@@ -875,7 +888,7 @@ export interface FirewallPolicySiteToSiteVPNTunnelFilter {
 export interface IntegrationFirewallPolicyDestinationSiteToSiteVpnTunnelFilterDto {
 	type: IntegrationFirewallPolicyDestinationSiteToSiteVpnTunnelFilterDtoType;
 	/** Match destination traffic additionally by ports. If null, match all ports. */
-	portFilter?: FirewallPolicyPortFilter;
+	portFilter?: FirewallPolicyPortFilter | undefined;
 	/** Match destination traffic by site-to-site VPN tunnel. */
 	siteToSiteVpnTunnelFilter: FirewallPolicySiteToSiteVPNTunnelFilter;
 }
@@ -888,7 +901,7 @@ export interface FirewallPolicyVPNServerFilter {
 export interface IntegrationFirewallPolicyDestinationVpnServerFilterDto {
 	type: IntegrationFirewallPolicyDestinationVpnServerFilterDtoType;
 	/** Match destination traffic additionally by ports. If null, match all ports. */
-	portFilter?: FirewallPolicyPortFilter;
+	portFilter?: FirewallPolicyPortFilter | undefined;
 	/** Match destination traffic by VPN servers. */
 	vpnServerFilter: FirewallPolicyVPNServerFilter;
 }
@@ -904,7 +917,7 @@ export type FirewallPolicyDestinationTrafficFilter =
 	| IntegrationFirewallPolicyDestinationSiteToSiteVpnTunnelFilterDto
 	| IntegrationFirewallPolicyDestinationVpnServerFilterDto;
 export interface FirewallPolicyDestination {
-	trafficFilter?: FirewallPolicyDestinationTrafficFilter;
+	trafficFilter?: FirewallPolicyDestinationTrafficFilter | undefined;
 	/** ID of the firewall zone to which the matched traffic is destined. */
 	zoneId: string;
 }
@@ -1003,7 +1016,7 @@ export type IntegrationFirewallPolicyIpv4NamedProtocolIcmpDtoTypenameFilter =
 export interface IntegrationFirewallPolicyIpv4NamedProtocolIcmpDto {
 	name: IntegrationFirewallPolicyIpv4NamedProtocolIcmpDtoName;
 	/** Match specific type of ICMP traffic. If null, matches all types. */
-	typenameFilter?: IntegrationFirewallPolicyIpv4NamedProtocolIcmpDtoTypenameFilter | (string & {});
+	typenameFilter?: IntegrationFirewallPolicyIpv4NamedProtocolIcmpDtoTypenameFilter | (string & {}) | undefined;
 }
 /** Defines rules for matching by protocol name. */
 export type FirewallPolicyIPv4NamedProtocol =
@@ -1040,7 +1053,7 @@ export type FirewallPolicyIPv4Protocol =
 	| FirewallPolicyIPv4ProtocolNumber;
 export interface IntegrationFirewallPolicyIpv4ProtocolScopeDto {
 	ipVersion: IntegrationFirewallPolicyIpv4ProtocolScopeDtoIpVersion;
-	protocolFilter?: FirewallPolicyIPv4Protocol;
+	protocolFilter?: FirewallPolicyIPv4Protocol | undefined;
 }
 export type IntegrationFirewallPolicyIpv4AndIpv6ProtocolScopeDtoIpVersion = "IPV4_AND_IPV6";
 export type IntegrationFirewallPolicyIpv4AndIpv6NamedProtocolFilterDtoType = "NAMED_PROTOCOL";
@@ -1098,7 +1111,7 @@ export type FirewallPolicyIPv4AndIPv6Protocol =
 	| FirewallPolicyIPv4AndIPv6ProtocolNumber;
 export interface IntegrationFirewallPolicyIpv4AndIpv6ProtocolScopeDto {
 	ipVersion: IntegrationFirewallPolicyIpv4AndIpv6ProtocolScopeDtoIpVersion;
-	protocolFilter?: FirewallPolicyIPv4AndIPv6Protocol;
+	protocolFilter?: FirewallPolicyIPv4AndIPv6Protocol | undefined;
 }
 export type IntegrationFirewallPolicyIpv6ProtocolScopeDtoIpVersion = "IPV6";
 export type IntegrationFirewallPolicyIpv6NamedProtocolFilterDtoType = "NAMED_PROTOCOL";
@@ -1159,7 +1172,7 @@ export type IntegrationFirewallPolicyIpv6NamedProtocolIcmpv6DtoTypenameFilter =
 export interface IntegrationFirewallPolicyIpv6NamedProtocolIcmpv6Dto {
 	name: IntegrationFirewallPolicyIpv6NamedProtocolIcmpv6DtoName;
 	/** Match specific type of ICMPv6 traffic. If null, matches all types. */
-	typenameFilter?: IntegrationFirewallPolicyIpv6NamedProtocolIcmpv6DtoTypenameFilter | (string & {});
+	typenameFilter?: IntegrationFirewallPolicyIpv6NamedProtocolIcmpv6DtoTypenameFilter | (string & {}) | undefined;
 }
 /** Defines rules for matching by protocol name. */
 export type FirewallPolicyIPv6NamedProtocol =
@@ -1187,7 +1200,7 @@ export type FirewallPolicyIPv6Protocol =
 	| FirewallPolicyIPv4ProtocolNumber;
 export interface IntegrationFirewallPolicyIpv6ProtocolScopeDto {
 	ipVersion: IntegrationFirewallPolicyIpv6ProtocolScopeDtoIpVersion;
-	protocolFilter?: FirewallPolicyIPv6Protocol;
+	protocolFilter?: FirewallPolicyIPv6Protocol | undefined;
 }
 /** Defines rules for matching by IP version and protocol. */
 export type FirewallPolicyIPProtocolScope =
@@ -1222,7 +1235,7 @@ export interface IntegrationFirewallScheduleCustomDto {
 	startDate: string;
 	/** Date in YYYY-MM-DD format. ISO 8601 compliant. */
 	stopDate: string;
-	timeFilter?: FirewallScheduleTime;
+	timeFilter?: FirewallScheduleTime | undefined;
 }
 export type IntegrationFirewallScheduleEveryDayDtoMode = "EVERY_DAY";
 export interface IntegrationFirewallScheduleEveryDayDto {
@@ -1244,7 +1257,7 @@ export type IntegrationFirewallScheduleEveryWeekDtoRepeatOnDaysList = Array<
 export interface IntegrationFirewallScheduleEveryWeekDto {
 	mode: IntegrationFirewallScheduleEveryWeekDtoMode;
 	repeatOnDays: IntegrationFirewallScheduleEveryWeekDtoRepeatOnDaysList;
-	timeFilter?: FirewallScheduleTime;
+	timeFilter?: FirewallScheduleTime | undefined;
 }
 export type IntegrationFirewallScheduleOneTimeOnlyDtoMode = "ONE_TIME_ONLY";
 export interface IntegrationFirewallScheduleOneTimeOnlyDto {
@@ -1265,9 +1278,9 @@ export interface IntegrationFirewallPolicySourceIpv6IidFilterDto {
 	/** Match source traffic by IPv6 interface identifier */
 	ipv6IidFilter: FirewallPolicyIPv6InterfaceIdentifierFilter;
 	/** Match source traffic additionally by a MAC address. If null, match all MAC addresses. */
-	macAddressFilter?: string;
+	macAddressFilter?: string | undefined;
 	/** Match source traffic additionally by ports. If null, match all ports. */
-	portFilter?: FirewallPolicyPortFilter;
+	portFilter?: FirewallPolicyPortFilter | undefined;
 }
 export type IntegrationFirewallPolicySourceIpAddressFilterDtoType = "IP_ADDRESS";
 export interface IntegrationFirewallPolicySourceIpAddressFilterDto {
@@ -1275,9 +1288,9 @@ export interface IntegrationFirewallPolicySourceIpAddressFilterDto {
 	/** Match source traffic by IP addresses */
 	ipAddressFilter: FirewallPolicyIPAddressFilter;
 	/** Match source traffic additionally by a MAC address. If null, match all MAC addresses. */
-	macAddressFilter?: string;
+	macAddressFilter?: string | undefined;
 	/** Match source traffic additionally by ports. If null, match all ports. */
-	portFilter?: FirewallPolicyPortFilter;
+	portFilter?: FirewallPolicyPortFilter | undefined;
 }
 export type IntegrationFirewallPolicySourceMacAddressFilterDtoType = "MAC_ADDRESS";
 /** Array of MAC addresses to match. */
@@ -1291,17 +1304,17 @@ export interface IntegrationFirewallPolicySourceMacAddressFilterDto {
 	/** Match source traffic by MAC addresses. */
 	macAddressFilter: FirewallPolicyMACAddressFilter;
 	/** Match source traffic additionally by ports. If null, match all ports. */
-	portFilter?: FirewallPolicyPortFilter;
+	portFilter?: FirewallPolicyPortFilter | undefined;
 }
 export type IntegrationFirewallPolicySourceNetworkFilterDtoType = "NETWORK";
 export interface IntegrationFirewallPolicySourceNetworkFilterDto {
 	type: IntegrationFirewallPolicySourceNetworkFilterDtoType;
 	/** Match source traffic additionally by a MAC address. If null, match all MAC addresses. */
-	macAddressFilter?: string;
+	macAddressFilter?: string | undefined;
 	/** Match source traffic by networks. */
 	networkFilter: FirewallPolicyNetworkFilter;
 	/** Match source traffic additionally by ports. If null, match all ports. */
-	portFilter?: FirewallPolicyPortFilter;
+	portFilter?: FirewallPolicyPortFilter | undefined;
 }
 export type IntegrationFirewallPolicySourcePortFilterDtoType = "PORT";
 export interface IntegrationFirewallPolicySourcePortFilterDto {
@@ -1313,7 +1326,7 @@ export type IntegrationFirewallPolicySourceRegionFilterDtoType = "REGION";
 export interface IntegrationFirewallPolicySourceRegionFilterDto {
 	type: IntegrationFirewallPolicySourceRegionFilterDtoType;
 	/** Match source traffic additionally by ports. If null, match all ports. */
-	portFilter?: FirewallPolicyPortFilter;
+	portFilter?: FirewallPolicyPortFilter | undefined;
 	/** Match source traffic by regions. */
 	regionFilter: FirewallPolicyRegionFilter;
 }
@@ -1321,7 +1334,7 @@ export type IntegrationFirewallPolicySourceSiteToSiteVpnTunnelFilterDtoType = "S
 export interface IntegrationFirewallPolicySourceSiteToSiteVpnTunnelFilterDto {
 	type: IntegrationFirewallPolicySourceSiteToSiteVpnTunnelFilterDtoType;
 	/** Match source traffic additionally by ports. If null, match all ports. */
-	portFilter?: FirewallPolicyPortFilter;
+	portFilter?: FirewallPolicyPortFilter | undefined;
 	/** Match source traffic by site-to-site VPN tunnel. */
 	siteToSiteVpnTunnelFilter: FirewallPolicySiteToSiteVPNTunnelFilter;
 }
@@ -1329,7 +1342,7 @@ export type IntegrationFirewallPolicySourceVpnServerFilterDtoType = "VPN_SERVER"
 export interface IntegrationFirewallPolicySourceVpnServerFilterDto {
 	type: IntegrationFirewallPolicySourceVpnServerFilterDtoType;
 	/** Match source traffic additionally by ports. If null, match all ports. */
-	portFilter?: FirewallPolicyPortFilter;
+	portFilter?: FirewallPolicyPortFilter | undefined;
 	/** Match source traffic by VPN servers. */
 	vpnServerFilter: FirewallPolicyVPNServerFilter;
 }
@@ -1343,7 +1356,7 @@ export type FirewallPolicySourceTrafficFilter =
 	| IntegrationFirewallPolicySourceSiteToSiteVpnTunnelFilterDto
 	| IntegrationFirewallPolicySourceVpnServerFilterDto;
 export interface FirewallPolicySource {
-	trafficFilter?: FirewallPolicySourceTrafficFilter;
+	trafficFilter?: FirewallPolicySourceTrafficFilter | undefined;
 	/** ID of the firewall zone from which the matched traffic originates. */
 	zoneId: string;
 }
@@ -1351,17 +1364,17 @@ export interface CreateFirewallPolicyRequest {
 	siteId: string;
 	action: FirewallPolicyAction;
 	/** Match on firewall connection state. If null, matches all connection states. */
-	connectionStateFilter?: CreateFirewallPolicyRequestConnectionStateFilterList;
-	description?: string;
+	connectionStateFilter?: CreateFirewallPolicyRequestConnectionStateFilterList | undefined;
+	description?: string | undefined;
 	destination: FirewallPolicyDestination;
 	enabled: boolean;
 	ipProtocolScope: FirewallPolicyIPProtocolScope;
 	/** Match on traffic encrypted, or not encrypted by IPsec. If null, matches all traffic. */
-	ipsecFilter?: CreateFirewallPolicyRequestIpsecFilter | (string & {});
+	ipsecFilter?: CreateFirewallPolicyRequestIpsecFilter | (string & {}) | undefined;
 	/** Generate syslog entries when traffic is matched. Such entries are sent to a remote syslog server. */
 	loggingEnabled: boolean;
 	name: string;
-	schedule?: FirewallSchedule;
+	schedule?: FirewallSchedule | undefined;
 	source: FirewallPolicySource;
 }
 export type FirewallPolicyConnectionStateFilterItem = "NEW" | "INVALID" | "ESTABLISHED" | "RELATED";
@@ -1380,20 +1393,20 @@ export type UserOrSystemDefinedOrDerivedEntityMetadata =
 export interface FirewallPolicy {
 	action: FirewallPolicyAction;
 	/** Match on firewall connection state. If null, matches all connection states. */
-	connectionStateFilter?: FirewallPolicyConnectionStateFilterList;
-	description?: string;
+	connectionStateFilter?: FirewallPolicyConnectionStateFilterList | undefined;
+	description?: string | undefined;
 	destination: FirewallPolicyDestination;
 	enabled: boolean;
 	id: string;
 	index: number;
 	ipProtocolScope: FirewallPolicyIPProtocolScope;
 	/** Match on traffic encrypted, or not encrypted by IPsec. If null, matches all traffic. */
-	ipsecFilter?: FirewallPolicyIpsecFilter;
+	ipsecFilter?: FirewallPolicyIpsecFilter | undefined;
 	/** Generate syslog entries when traffic is matched. Such entries are sent to a remote syslog server. */
 	loggingEnabled: boolean;
 	metadata: UserOrSystemDefinedOrDerivedEntityMetadata;
 	name: string;
-	schedule?: FirewallSchedule;
+	schedule?: FirewallSchedule | undefined;
 	source: FirewallPolicySource;
 }
 /** List of Network IDs */
@@ -1453,29 +1466,31 @@ export type GatewayManagedIPv4DHCPServerConfigurationWinsServerIpAddressesList =
 export interface GatewayManagedIPv4DHCPServerConfiguration {
 	mode: GatewayManagedIPv4DHCPServerConfigurationMode;
 	/** List of DNS servers assigned to client devices by the DHCP server. If none are specified, they will be selected automatically. */
-	dnsServerIpAddressesOverride?: GatewayManagedIPv4DHCPServerConfigurationDnsServerIpAddressesOverrideList;
+	dnsServerIpAddressesOverride?:
+		| GatewayManagedIPv4DHCPServerConfigurationDnsServerIpAddressesOverrideList
+		| undefined;
 	/** Domain name that can be used to access network in the browser. */
-	domainName?: string;
+	domainName?: string | undefined;
 	/** Gateway IP address provided to DHCP clients. If null, the default gateway will be assigned. */
-	gatewayIpAddressOverride?: string;
+	gatewayIpAddressOverride?: string | undefined;
 	ipAddressRange: IPAddressRange;
 	/** The lease time in seconds for addresses in this range. */
 	leaseTimeSeconds: number;
 	/** Network Time Protocol (NTP) server IP addresses. */
-	ntpServerIpAddresses?: GatewayManagedIPv4DHCPServerConfigurationNtpServerIpAddressesList;
+	ntpServerIpAddresses?: GatewayManagedIPv4DHCPServerConfigurationNtpServerIpAddressesList | undefined;
 	/** Custom DHCP option (43) -- the value MUST be the UniFi Network application's host IP address. */
-	option43Value?: string;
+	option43Value?: string | undefined;
 	pingConflictDetectionEnabled: boolean;
 	/** Pre execution environment configuration for network boot */
-	pxeConfiguration?: PXEConfiguration;
+	pxeConfiguration?: PXEConfiguration | undefined;
 	/** Trivial File Transfer Protocol (TFTP) server address -- accepts a hostname, URL or IP address. */
-	tftpServerAddress?: string;
+	tftpServerAddress?: string | undefined;
 	/** Time offset in seconds from UTC. */
-	timeOffsetSeconds?: number;
+	timeOffsetSeconds?: number | undefined;
 	/** Windows Internet Name Service (WINS) server IP addresses. */
-	winsServerIpAddresses?: GatewayManagedIPv4DHCPServerConfigurationWinsServerIpAddressesList;
+	winsServerIpAddresses?: GatewayManagedIPv4DHCPServerConfigurationWinsServerIpAddressesList | undefined;
 	/** Web Proxy Auto-Discovery (WPAD) URL. */
-	wpadUrl?: string;
+	wpadUrl?: string | undefined;
 }
 export type GatewayManagedIPv4DHCPConfiguration =
 	| IPv4DHCPRelayConfiguration
@@ -1515,14 +1530,16 @@ export type WANNATOutboundConfiguration = NATOutboundAutoConfiguration | NATOutb
 export type GatewayManagedIPv4ConfigurationNatOutboundIpAddressConfigurationList = Array<WANNATOutboundConfiguration>;
 export interface GatewayManagedIPv4Configuration {
 	/** Additional host IP subnets assigned to this VLAN. */
-	additionalHostIpSubnets?: GatewayManagedIPv4ConfigurationAdditionalHostIpSubnetsList;
+	additionalHostIpSubnets?: GatewayManagedIPv4ConfigurationAdditionalHostIpSubnetsList | undefined;
 	/** Whether the Network can automatically scale its subnet size based on the number of active DHCP leases. */
 	autoScaleEnabled: boolean;
 	/** IPv4 DHCP configuration for this network. If this field is omitted or null, DHCP is not working and hosts must get an address statically or from another server in this broadcast domain. */
-	dhcpConfiguration?: GatewayManagedIPv4DHCPConfiguration;
+	dhcpConfiguration?: GatewayManagedIPv4DHCPConfiguration | undefined;
 	hostIpAddress: string;
 	/** List of NAT Outbound Configurations defining which IP addresses are used for NAT translation. This array must contain all WAN interfaces with `static` or `PPPoE` IPv4 connection configuration. */
-	natOutboundIpAddressConfiguration?: GatewayManagedIPv4ConfigurationNatOutboundIpAddressConfigurationList;
+	natOutboundIpAddressConfiguration?:
+		| GatewayManagedIPv4ConfigurationNatOutboundIpAddressConfigurationList
+		| undefined;
 	prefixLength: number;
 }
 export type PrefixDelegationIPv6ConfigurationInterfaceType = "PREFIX_DELEGATION";
@@ -1541,7 +1558,7 @@ export interface DHCPConfigurationForIPv6Network {
 }
 export interface IPv6ClientAddressAssignment {
 	/** IPv6 DHCP configuration for this network. At least one addressing method must be active: either enable SLAAC or provide DHCP configuration. If this field is null, SLAAC must be enabled. */
-	dhcpConfiguration?: DHCPConfigurationForIPv6Network;
+	dhcpConfiguration?: DHCPConfigurationForIPv6Network | undefined;
 	/** Allows devices to obtain IPv6 addresses via SLAAC (Stateless Address Autoconfiguration) without DHCPv6. At least one addressing method must be active: either enable SLAAC or provide DHCP configuration. */
 	slaacEnabled: boolean;
 }
@@ -1556,13 +1573,13 @@ export interface RouterAdvertisementConfiguration {
 export interface PrefixDelegationIPv6Configuration {
 	interfaceType: PrefixDelegationIPv6ConfigurationInterfaceType;
 	/** Additional host IP subnets assigned to this VLAN. */
-	additionalHostIpSubnets?: PrefixDelegationIPv6ConfigurationAdditionalHostIpSubnetsList;
+	additionalHostIpSubnets?: PrefixDelegationIPv6ConfigurationAdditionalHostIpSubnetsList | undefined;
 	/** Client Address Assignment */
 	clientAddressAssignment: IPv6ClientAddressAssignment;
 	/** The IPv6 DNS server addresses assigned to this Network. If none are specified, they will be selected automatically. */
-	dnsServerIpAddressesOverride?: PrefixDelegationIPv6ConfigurationDnsServerIpAddressesOverrideList;
+	dnsServerIpAddressesOverride?: PrefixDelegationIPv6ConfigurationDnsServerIpAddressesOverrideList | undefined;
 	/** Router advertisement. Without it, hosts will not autoconfigure addresses and will lack a default route even with DHCPv6. */
-	routerAdvertisement?: RouterAdvertisementConfiguration;
+	routerAdvertisement?: RouterAdvertisementConfiguration | undefined;
 	/** ID of the WAN interface from which the prefix is delegated. */
 	prefixDelegationWanInterfaceId: string;
 }
@@ -1574,13 +1591,13 @@ export type IPv6StaticConfigurationDnsServerIpAddressesOverrideList = Array<stri
 export interface IPv6StaticConfiguration {
 	interfaceType: IPv6StaticConfigurationInterfaceType;
 	/** Additional host IP subnets assigned to this VLAN. */
-	additionalHostIpSubnets?: IPv6StaticConfigurationAdditionalHostIpSubnetsList;
+	additionalHostIpSubnets?: IPv6StaticConfigurationAdditionalHostIpSubnetsList | undefined;
 	/** Client Address Assignment */
 	clientAddressAssignment: IPv6ClientAddressAssignment;
 	/** The IPv6 DNS server addresses assigned to this Network. If none are specified, they will be selected automatically. */
-	dnsServerIpAddressesOverride?: IPv6StaticConfigurationDnsServerIpAddressesOverrideList;
+	dnsServerIpAddressesOverride?: IPv6StaticConfigurationDnsServerIpAddressesOverrideList | undefined;
 	/** Router advertisement. Without it, hosts will not autoconfigure addresses and will lack a default route even with DHCPv6. */
-	routerAdvertisement?: RouterAdvertisementConfiguration;
+	routerAdvertisement?: RouterAdvertisementConfiguration | undefined;
 	/** The static IPv6 address assigned to this Network. */
 	hostIpAddress: string;
 	prefixLength: number;
@@ -1589,7 +1606,7 @@ export type NetworkIPv6Configuration = PrefixDelegationIPv6Configuration | IPv6S
 export interface IntegrationGatewayManagedNetworkCreateUpdateDto {
 	management: IntegrationGatewayManagedNetworkCreateUpdateDtoManagement;
 	/** DHCP Guarding settings for this Network. If this field is omitted or null, the feature is disabled */
-	dhcpGuarding?: NetworkDHCPGuarding;
+	dhcpGuarding?: NetworkDHCPGuarding | undefined;
 	enabled: boolean;
 	name: string;
 	/** VLAN ID. Must be 1 for the default network and >= 2 for additional networks. */
@@ -1601,13 +1618,13 @@ export interface IntegrationGatewayManagedNetworkCreateUpdateDto {
 	/** Details about IPv4 configuration for this Network. */
 	ipv4Configuration: GatewayManagedIPv4Configuration;
 	/** Details about IPv6 configuration for this Network. If this field is omitted or null then IPv6 is not configured on this Network. */
-	ipv6Configuration?: NetworkIPv6Configuration;
+	ipv6Configuration?: NetworkIPv6Configuration | undefined;
 	/** Whether this network is isolated from all other networks. */
 	isolationEnabled: boolean;
 	/** Whether this network should participate in mDNS traffic forwarding. If null, the default from the site mDNS setting is used. */
-	mdnsForwardingEnabled?: boolean;
+	mdnsForwardingEnabled?: boolean | undefined;
 	/** Firewall zone ID associated with this Network. */
-	zoneId?: string;
+	zoneId?: string | undefined;
 }
 export type IntegrationSwitchManagedNetworkCreateUpdateDtoManagement = "SWITCH";
 /** Additional host IP subnets assigned to this VLAN. */
@@ -1618,11 +1635,11 @@ export type IPv4DHCPServerConfigurationDnsServerIpAddressesOverrideList = Array<
 export interface IPv4DHCPServerConfiguration {
 	mode: IPv4DHCPServerConfigurationMode;
 	/** List of DNS servers assigned to client devices by the DHCP server. If none are specified, they will be selected automatically. */
-	dnsServerIpAddressesOverride?: IPv4DHCPServerConfigurationDnsServerIpAddressesOverrideList;
+	dnsServerIpAddressesOverride?: IPv4DHCPServerConfigurationDnsServerIpAddressesOverrideList | undefined;
 	/** Domain name that can be used to access network in the browser. */
-	domainName?: string;
+	domainName?: string | undefined;
 	/** Gateway IP address provided to DHCP clients. If null, the default gateway will be assigned. */
-	gatewayIpAddressOverride?: string;
+	gatewayIpAddressOverride?: string | undefined;
 	ipAddressRange: IPAddressRange;
 	/** The lease time in seconds for addresses in this range. */
 	leaseTimeSeconds: number;
@@ -1630,18 +1647,18 @@ export interface IPv4DHCPServerConfiguration {
 export type SwitchManagedIPv4DHCPConfiguration = IPv4DHCPRelayConfiguration | IPv4DHCPServerConfiguration;
 export interface SwitchManagedIPv4Configuration {
 	/** Additional host IP subnets assigned to this VLAN. */
-	additionalHostIpSubnets?: SwitchManagedIPv4ConfigurationAdditionalHostIpSubnetsList;
+	additionalHostIpSubnets?: SwitchManagedIPv4ConfigurationAdditionalHostIpSubnetsList | undefined;
 	/** Whether the Network can automatically scale its subnet size based on the number of active DHCP leases. */
 	autoScaleEnabled: boolean;
 	/** IPv4 DHCP configuration for this network. If this field is omitted or null, DHCP is not working and hosts must get an address statically or from another server in this broadcast domain. */
-	dhcpConfiguration?: SwitchManagedIPv4DHCPConfiguration;
+	dhcpConfiguration?: SwitchManagedIPv4DHCPConfiguration | undefined;
 	hostIpAddress: string;
 	prefixLength: number;
 }
 export interface IntegrationSwitchManagedNetworkCreateUpdateDto {
 	management: IntegrationSwitchManagedNetworkCreateUpdateDtoManagement;
 	/** DHCP Guarding settings for this Network. If this field is omitted or null, the feature is disabled */
-	dhcpGuarding?: NetworkDHCPGuarding;
+	dhcpGuarding?: NetworkDHCPGuarding | undefined;
 	enabled: boolean;
 	name: string;
 	/** VLAN ID. Must be 1 for the default network and >= 2 for additional networks. */
@@ -1659,7 +1676,7 @@ export type IntegrationUnmanagedNetworkCreateUpdateDtoManagement = "UNMANAGED";
 export interface IntegrationUnmanagedNetworkCreateUpdateDto {
 	management: IntegrationUnmanagedNetworkCreateUpdateDtoManagement;
 	/** DHCP Guarding settings for this Network. If this field is omitted or null, the feature is disabled */
-	dhcpGuarding?: NetworkDHCPGuarding;
+	dhcpGuarding?: NetworkDHCPGuarding | undefined;
 	enabled: boolean;
 	name: string;
 	/** VLAN ID. Must be 1 for the default network and >= 2 for additional networks. */
@@ -1686,7 +1703,7 @@ export interface GatewayManagedNetworkDetails {
 	management: GatewayManagedNetworkDetailsManagement;
 	default: boolean;
 	/** DHCP Guarding settings for this Network. If this field is omitted or null, the feature is disabled */
-	dhcpGuarding?: NetworkDHCPGuarding;
+	dhcpGuarding?: NetworkDHCPGuarding | undefined;
 	enabled: boolean;
 	id: string;
 	/** Orchestrated or System-defined configurable network support */
@@ -1701,20 +1718,20 @@ export interface GatewayManagedNetworkDetails {
 	/** Details about IPv4 configuration for this Network. */
 	ipv4Configuration: GatewayManagedIPv4Configuration;
 	/** Details about IPv6 configuration for this Network. If this field is omitted or null then IPv6 is not configured on this Network. */
-	ipv6Configuration?: NetworkIPv6Configuration;
+	ipv6Configuration?: NetworkIPv6Configuration | undefined;
 	/** Whether this network is isolated from all other networks. */
 	isolationEnabled: boolean;
 	/** Whether this network should participate in mDNS traffic forwarding. */
 	mdnsForwardingEnabled: boolean;
 	/** Firewall zone ID associated with this Network. */
-	zoneId?: string;
+	zoneId?: string | undefined;
 }
 export type SwitchManagedNetworkDetailsManagement = "SWITCH";
 export interface SwitchManagedNetworkDetails {
 	management: SwitchManagedNetworkDetailsManagement;
 	default: boolean;
 	/** DHCP Guarding settings for this Network. If this field is omitted or null, the feature is disabled */
-	dhcpGuarding?: NetworkDHCPGuarding;
+	dhcpGuarding?: NetworkDHCPGuarding | undefined;
 	enabled: boolean;
 	id: string;
 	/** Orchestrated or System-defined configurable network support */
@@ -1736,7 +1753,7 @@ export interface UnmanagedNetworkDetails {
 	management: UnmanagedNetworkDetailsManagement;
 	default: boolean;
 	/** DHCP Guarding settings for this Network. If this field is omitted or null, the feature is disabled */
-	dhcpGuarding?: NetworkDHCPGuarding;
+	dhcpGuarding?: NetworkDHCPGuarding | undefined;
 	enabled: boolean;
 	id: string;
 	/** Orchestrated or System-defined configurable network support */
@@ -1842,49 +1859,49 @@ export type CreateTrafficMatchingListResponse = TrafficMatchingList;
 export interface CreateVouchersRequest {
 	siteId: string;
 	/** (Optional) limit for how many different guests can use the same voucher to authorize network access */
-	authorizedGuestLimit?: number;
+	authorizedGuestLimit?: number | undefined;
 	/** Number of vouchers to generate */
-	count?: number;
+	count?: number | undefined;
 	/** (Optional) data usage limit in megabytes */
-	dataUsageLimitMBytes?: number;
+	dataUsageLimitMBytes?: number | undefined;
 	/** Voucher note, duplicated across all generated vouchers */
 	name: string;
 	/** (Optional) download rate limit in kilobits per second */
-	rxRateLimitKbps?: number;
+	rxRateLimitKbps?: number | undefined;
 	/** How long (in minutes) the voucher will provide access to the network since authorization of the first guest. Subsequently connected guests, if allowed, will share the same expiration time. */
 	timeLimitMinutes: number;
 	/** (Optional) upload rate limit in kilobits per second */
-	txRateLimitKbps?: number;
+	txRateLimitKbps?: number | undefined;
 }
 export interface HotspotVoucherDetails {
 	/** (Optional) timestamp when the voucher has been activated (authorization time of the first guest) */
-	activatedAt?: string;
+	activatedAt?: string | undefined;
 	/** For how many guests the voucher has been used to authorize network access */
 	authorizedGuestCount: number;
 	/** (Optional) limit for how many different guests can use the same voucher to authorize network access */
-	authorizedGuestLimit?: number;
+	authorizedGuestLimit?: number | undefined;
 	/** Secret code to active the voucher using the Hotspot portal */
 	code: string;
 	createdAt: string;
 	/** (Optional) data usage limit in megabytes */
-	dataUsageLimitMBytes?: number;
+	dataUsageLimitMBytes?: number | undefined;
 	/** Whether the voucher has been expired and can no longer be used to authorize network access */
 	expired: boolean;
 	/** (Optional) timestamp when the voucher will become expired. All guests using the voucher will be unauthorized from network access */
-	expiresAt?: string;
+	expiresAt?: string | undefined;
 	id: string;
 	/** Voucher note, may contain duplicate values across multiple vouchers */
 	name: string;
 	/** (Optional) download rate limit in kilobits per second */
-	rxRateLimitKbps?: number;
+	rxRateLimitKbps?: number | undefined;
 	/** How long (in minutes) the voucher will provide access to the network since authorization of the first guest. Subsequently connected guests, if allowed, will share the same expiration time. */
 	timeLimitMinutes: number;
 	/** (Optional) upload rate limit in kilobits per second */
-	txRateLimitKbps?: number;
+	txRateLimitKbps?: number | undefined;
 }
 export type IntegrationVoucherCreationResultDtoVouchersList = Array<HotspotVoucherDetails>;
 export interface IntegrationVoucherCreationResultDto {
-	vouchers?: IntegrationVoucherCreationResultDtoVouchersList;
+	vouchers?: IntegrationVoucherCreationResultDtoVouchersList | undefined;
 }
 export type IntegrationIotOptimizedWifiBroadcastCreateUpdateDtoType = "IOT_OPTIMIZED";
 export interface IntegrationWifiBasicDataRateConfigurationDto {
@@ -2005,15 +2022,15 @@ export type IntegrationWifiMdnsProxyAllowPolicyDtoServiceFilterList = Array<MDNS
 export interface IntegrationWifiMdnsProxyAllowPolicyDto {
 	action: IntegrationWifiMdnsProxyAllowPolicyDtoAction;
 	/** Defines the custom scope of devices that will filter Mdns. If null, the mDNS filtering will be added to all Access Point capable devices. */
-	deviceFilter?: BroadcastingDeviceFilter;
-	bridgingNetworkIds?: IntegrationWifiMdnsProxyAllowPolicyDtoBridgingNetworkIdsList;
-	serviceFilter?: IntegrationWifiMdnsProxyAllowPolicyDtoServiceFilterList;
+	deviceFilter?: BroadcastingDeviceFilter | undefined;
+	bridgingNetworkIds?: IntegrationWifiMdnsProxyAllowPolicyDtoBridgingNetworkIdsList | undefined;
+	serviceFilter?: IntegrationWifiMdnsProxyAllowPolicyDtoServiceFilterList | undefined;
 }
 export type IntegrationWifiMdnsProxyBlockPolicyDtoAction = "BLOCK";
 export interface IntegrationWifiMdnsProxyBlockPolicyDto {
 	action: IntegrationWifiMdnsProxyBlockPolicyDtoAction;
 	/** Defines the custom scope of devices that will filter Mdns. If null, the mDNS filtering will be added to all Access Point capable devices. */
-	deviceFilter?: BroadcastingDeviceFilter;
+	deviceFilter?: BroadcastingDeviceFilter | undefined;
 }
 export type MDNSProxyPolicy = IntegrationWifiMdnsProxyAllowPolicyDto | IntegrationWifiMdnsProxyBlockPolicyDto;
 export type IntegrationWifiMdnsProxyCustomConfigurationDtoPoliciesList = Array<MDNSProxyPolicy>;
@@ -2056,9 +2073,9 @@ export type IntegrationWifiOpenSecurityConfigurationDetailDtoEncryption =
 	| "ENHANCED_OPEN_WITH_TRANSITION";
 export interface IntegrationWifiOpenSecurityConfigurationDetailDto {
 	type: IntegrationWifiOpenSecurityConfigurationDetailDtoType;
-	radiusConfiguration?: unknown;
+	radiusConfiguration?: unknown | undefined;
 	/** Encryption mode for open security. If null, plain open with no encryption. */
-	encryption?: IntegrationWifiOpenSecurityConfigurationDetailDtoEncryption | (string & {});
+	encryption?: IntegrationWifiOpenSecurityConfigurationDetailDtoEncryption | (string & {}) | undefined;
 }
 export type IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDtoType = "WPA2_ENTERPRISE";
 /** Protected Management Frames mode. If null, then it is disabled. This feature is not available for IoT configuration. */
@@ -2069,32 +2086,32 @@ export interface IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDto {
 	/** Indicates whether Change of Authorization (COA) is enabled */
 	coaEnabled: boolean;
 	/** Fast roaming enabled flag. This feature is not available for IoT configuration. */
-	fastRoamingEnabled?: boolean;
+	fastRoamingEnabled?: boolean | undefined;
 	/** Group rekey interval in seconds. Sets how often connected device groups are assigned a new key. If null, then it is disabled. This feature is not available for IoT configuration. */
-	groupRekeyIntervalSeconds?: number;
+	groupRekeyIntervalSeconds?: number | undefined;
 	/** Protected Management Frames mode. If null, then it is disabled. This feature is not available for IoT configuration. */
-	pmfMode?: IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDtoPmfMode | (string & {});
+	pmfMode?: IntegrationWifiWpa2EnterpriseSecurityConfigurationDetailDtoPmfMode | (string & {}) | undefined;
 }
 export type IntegrationWifiWpa2PersonalSecurityConfigurationDetailDtoType = "WPA2_PERSONAL";
 /** Protected Management Frames mode. If null, then it is disabled. This feature is not available for IoT configuration. */
 export type IntegrationWifiWpa2PersonalSecurityConfigurationDetailDtoPmfMode = "REQUIRED" | "OPTIONAL";
 export interface IntegrationWifiPresharedKeyDto {
 	network: WifiNetworkReference;
-	passphrase: string | Redacted.Redacted<string>;
+	passphrase: Redacted.Redacted<string>;
 }
 export type IntegrationWifiWpa2PersonalSecurityConfigurationDetailDtoPresharedKeysList =
 	Array<IntegrationWifiPresharedKeyDto>;
 export interface IntegrationWifiWpa2PersonalSecurityConfigurationDetailDto {
 	type: IntegrationWifiWpa2PersonalSecurityConfigurationDetailDtoType;
-	radiusConfiguration?: unknown;
+	radiusConfiguration?: unknown | undefined;
 	/** Fast roaming enabled flag. This feature is not available for IoT configuration. */
-	fastRoamingEnabled?: boolean;
+	fastRoamingEnabled?: boolean | undefined;
 	/** Group rekey interval in seconds. Sets how often connected device groups are assigned a new key. If null, then it is disabled. This feature is not available for IoT configuration. */
-	groupRekeyIntervalSeconds?: number;
-	passphrase?: string | Redacted.Redacted<string>;
+	groupRekeyIntervalSeconds?: number | undefined;
+	passphrase?: Redacted.Redacted<string> | undefined;
 	/** Protected Management Frames mode. If null, then it is disabled. This feature is not available for IoT configuration. */
-	pmfMode?: IntegrationWifiWpa2PersonalSecurityConfigurationDetailDtoPmfMode | (string & {});
-	presharedKeys?: IntegrationWifiWpa2PersonalSecurityConfigurationDetailDtoPresharedKeysList;
+	pmfMode?: IntegrationWifiWpa2PersonalSecurityConfigurationDetailDtoPmfMode | (string & {}) | undefined;
+	presharedKeys?: IntegrationWifiWpa2PersonalSecurityConfigurationDetailDtoPresharedKeysList | undefined;
 }
 export type IntegrationWifiWpa2Wpa3EnterpriseSecurityConfigurationDetailDtoType = "WPA2_WPA3_ENTERPRISE";
 /** Protected Management Frames mode. If null, then it is disabled. This feature is not available for IoT configuration. */
@@ -2105,9 +2122,9 @@ export interface IntegrationWifiWpa2Wpa3EnterpriseSecurityConfigurationDetailDto
 	/** Indicates whether Change of Authorization (COA) is enabled */
 	coaEnabled: boolean;
 	/** Fast roaming enabled flag. This feature is not available for IoT configuration. */
-	fastRoamingEnabled?: boolean;
+	fastRoamingEnabled?: boolean | undefined;
 	/** Group rekey interval in seconds. Sets how often connected device groups are assigned a new key. If null, then it is disabled. This feature is not available for IoT configuration. */
-	groupRekeyIntervalSeconds?: number;
+	groupRekeyIntervalSeconds?: number | undefined;
 	/** Protected Management Frames mode. If null, then it is disabled. This feature is not available for IoT configuration. */
 	pmfMode: IntegrationWifiWpa2Wpa3EnterpriseSecurityConfigurationDetailDtoPmfMode | (string & {});
 	/** WPA3 fast roaming can be enabled only if the default fast roaming is enabled */
@@ -2122,12 +2139,12 @@ export interface IntegrationWifiSaeConfigurationDto {
 }
 export interface IntegrationWifiWpa2Wpa3PersonalSecurityConfigurationDetailDto {
 	type: IntegrationWifiWpa2Wpa3PersonalSecurityConfigurationDetailDtoType;
-	radiusConfiguration?: unknown;
+	radiusConfiguration?: unknown | undefined;
 	/** Fast roaming enabled flag. This feature is not available for IoT configuration. */
-	fastRoamingEnabled?: boolean;
+	fastRoamingEnabled?: boolean | undefined;
 	/** Group rekey interval in seconds. Sets how often connected device groups are assigned a new key. If null, then it is disabled. This feature is not available for IoT configuration. */
-	groupRekeyIntervalSeconds?: number;
-	passphrase: string | Redacted.Redacted<string>;
+	groupRekeyIntervalSeconds?: number | undefined;
+	passphrase: Redacted.Redacted<string>;
 	/** Protected Management Frames mode. If null, then it is disabled. This feature is not available for IoT configuration. */
 	pmfMode: IntegrationWifiWpa2Wpa3PersonalSecurityConfigurationDetailDtoPmfMode | (string & {});
 	/** Configuration for SAE (Simultaneous Authentication of Equals). */
@@ -2145,20 +2162,20 @@ export interface IntegrationWifiWpa3EnterpriseSecurityConfigurationDetailDto {
 	/** Indicates whether Change of Authorization (COA) is enabled */
 	coaEnabled: boolean;
 	/** Fast roaming enabled flag. This feature is not available for IoT configuration. */
-	fastRoamingEnabled?: boolean;
+	fastRoamingEnabled?: boolean | undefined;
 	/** Group rekey interval in seconds. Sets how often connected device groups are assigned a new key. If null, then it is disabled. This feature is not available for IoT configuration. */
-	groupRekeyIntervalSeconds?: number;
+	groupRekeyIntervalSeconds?: number | undefined;
 	securityMode: IntegrationWifiWpa3EnterpriseSecurityConfigurationDetailDtoSecurityMode | (string & {});
 }
 export type IntegrationWifiWpa3PersonalSecurityConfigurationDetailDtoType = "WPA3_PERSONAL";
 export interface IntegrationWifiWpa3PersonalSecurityConfigurationDetailDto {
 	type: IntegrationWifiWpa3PersonalSecurityConfigurationDetailDtoType;
-	radiusConfiguration?: unknown;
+	radiusConfiguration?: unknown | undefined;
 	/** Fast roaming enabled flag. This feature is not available for IoT configuration. */
-	fastRoamingEnabled?: boolean;
+	fastRoamingEnabled?: boolean | undefined;
 	/** Group rekey interval in seconds. Sets how often connected device groups are assigned a new key. If null, then it is disabled. This feature is not available for IoT configuration. */
-	groupRekeyIntervalSeconds?: number;
-	passphrase: string | Redacted.Redacted<string>;
+	groupRekeyIntervalSeconds?: number | undefined;
+	passphrase: Redacted.Redacted<string>;
 	/** Configuration for SAE (Simultaneous Authentication of Equals). */
 	saeConfiguration: IntegrationWifiSaeConfigurationDto;
 }
@@ -2172,24 +2189,24 @@ export type WifiSecurityConfigurationDetailObject =
 	| IntegrationWifiWpa3PersonalSecurityConfigurationDetailDto;
 export interface IntegrationIotOptimizedWifiBroadcastCreateUpdateDto {
 	type: IntegrationIotOptimizedWifiBroadcastCreateUpdateDtoType;
-	basicDataRateKbpsByFrequencyGHz?: IntegrationWifiBasicDataRateConfigurationDto;
-	blackoutScheduleConfiguration?: IntegrationBlackoutScheduleConfiguration;
+	basicDataRateKbpsByFrequencyGHz?: IntegrationWifiBasicDataRateConfigurationDto | undefined;
+	blackoutScheduleConfiguration?: IntegrationBlackoutScheduleConfiguration | undefined;
 	/** Defines the custom scope of devices that will broadcast this WiFi network. If null, the WiFi network will be broadcast by all Access Point capable devices. */
-	broadcastingDeviceFilter?: BroadcastingDeviceFilter;
+	broadcastingDeviceFilter?: BroadcastingDeviceFilter | undefined;
 	/** Locks 2.4GHz radio channel to 6 on all broadcasting devices */
 	channel2gLockedTo6: boolean;
 	/** Client connection filtering policy. Allow/restrict access to the WiFi network based on client device MAC addresses. */
-	clientFilteringPolicy?: IntegrationWifiClientFilteringPolicyDto;
+	clientFilteringPolicy?: IntegrationWifiClientFilteringPolicyDto | undefined;
 	clientIsolationEnabled: boolean;
 	/** Locks DTIM period to 3 for 2.4GHz radio */
 	dtimPeriod2gLockedTo3: boolean;
 	enabled: boolean;
 	hideName: boolean;
-	mdnsProxyConfiguration?: MDNSFilteringConfiguration;
-	multicastFilteringPolicy?: MulticastFilteringPolicy;
+	mdnsProxyConfiguration?: MDNSFilteringConfiguration | undefined;
+	multicastFilteringPolicy?: MulticastFilteringPolicy | undefined;
 	multicastToUnicastConversionEnabled: boolean;
 	name: string;
-	network?: WifiNetworkReference;
+	network?: WifiNetworkReference | undefined;
 	securityConfiguration: WifiSecurityConfigurationDetailObject;
 	/** Indicates whether Unscheduled Automatic Power Save Delivery (U-APSD) is enabled */
 	uapsdEnabled: boolean;
@@ -2220,9 +2237,9 @@ export interface IntegrationWifiDtimPeriodConfigurationDto {
 }
 export interface IntegrationWifiHandoffSuggestionsConfigurationDto {
 	/** RSSI threshold (dBm) for the 5 GHz band. If null, then it is disabled. */
-	band5GHzRssiThreshold?: number;
+	band5GHzRssiThreshold?: number | undefined;
 	/** RSSI threshold (dBm) for the 6 GHz band. If null, then it is disabled. */
-	band6GHzRssiThreshold?: number;
+	band6GHzRssiThreshold?: number | undefined;
 }
 export type IntegrationWifiCaptivePortalConfigurationDetailDtoType = "CAPTIVE_PORTAL";
 export interface IntegrationWifiCaptivePortalConfigurationDetailDto {
@@ -2237,39 +2254,39 @@ export type WifiHotspotConfiguration =
 	| IntegrationWifiPasspointConfigurationDetailDto;
 export interface IntegrationStandardWifiBroadcastCreateUpdateDto {
 	type: IntegrationStandardWifiBroadcastCreateUpdateDtoType;
-	basicDataRateKbpsByFrequencyGHz?: IntegrationWifiBasicDataRateConfigurationDto;
-	blackoutScheduleConfiguration?: IntegrationBlackoutScheduleConfiguration;
+	basicDataRateKbpsByFrequencyGHz?: IntegrationWifiBasicDataRateConfigurationDto | undefined;
+	blackoutScheduleConfiguration?: IntegrationBlackoutScheduleConfiguration | undefined;
 	/** Defines the custom scope of devices that will broadcast this WiFi network. If null, the WiFi network will be broadcast by all Access Point capable devices. */
-	broadcastingDeviceFilter?: BroadcastingDeviceFilter;
+	broadcastingDeviceFilter?: BroadcastingDeviceFilter | undefined;
 	/** Locks 2.4GHz radio channel to 6 on all broadcasting devices */
 	channel2gLockedTo6: boolean;
 	/** Client connection filtering policy. Allow/restrict access to the WiFi network based on client device MAC addresses. */
-	clientFilteringPolicy?: IntegrationWifiClientFilteringPolicyDto;
+	clientFilteringPolicy?: IntegrationWifiClientFilteringPolicyDto | undefined;
 	clientIsolationEnabled: boolean;
 	/** Locks DTIM period to 3 for 2.4GHz radio */
 	dtimPeriod2gLockedTo3: boolean;
 	enabled: boolean;
 	hideName: boolean;
-	mdnsProxyConfiguration?: MDNSFilteringConfiguration;
-	multicastFilteringPolicy?: MulticastFilteringPolicy;
+	mdnsProxyConfiguration?: MDNSFilteringConfiguration | undefined;
+	multicastFilteringPolicy?: MulticastFilteringPolicy | undefined;
 	multicastToUnicastConversionEnabled: boolean;
 	name: string;
-	network?: WifiNetworkReference;
+	network?: WifiNetworkReference | undefined;
 	securityConfiguration: WifiSecurityConfigurationDetailObject;
 	/** Indicates whether Unscheduled Automatic Power Save Delivery (U-APSD) is enabled */
 	uapsdEnabled: boolean;
 	/** Indicates whether the device name is advertised in beacon frames. */
 	advertiseDeviceName: boolean;
 	arpProxyEnabled: boolean;
-	bandSteeringEnabled?: boolean;
+	bandSteeringEnabled?: boolean | undefined;
 	broadcastingFrequenciesGHz: IntegrationStandardWifiBroadcastCreateUpdateDtoBroadcastingFrequenciesGHzList;
 	bssTransitionEnabled: boolean;
-	dnsAssistanceConfiguration?: DNSAssistanceConfiguration;
-	dtimPeriodByFrequencyGHzOverride?: IntegrationWifiDtimPeriodConfigurationDto;
+	dnsAssistanceConfiguration?: DNSAssistanceConfiguration | undefined;
+	dtimPeriodByFrequencyGHzOverride?: IntegrationWifiDtimPeriodConfigurationDto | undefined;
 	/** Suggests low-signal clients to roam to a better access point. If null, then it is disabled. */
-	handoffSuggestionsConfiguration?: IntegrationWifiHandoffSuggestionsConfigurationDto;
-	hotspotConfiguration?: WifiHotspotConfiguration;
-	mloEnabled?: boolean;
+	handoffSuggestionsConfiguration?: IntegrationWifiHandoffSuggestionsConfigurationDto | undefined;
+	hotspotConfiguration?: WifiHotspotConfiguration | undefined;
+	mloEnabled?: boolean | undefined;
 }
 export type WifiBroadcastCreateOrUpdate =
 	| IntegrationIotOptimizedWifiBroadcastCreateUpdateDto
@@ -2285,26 +2302,26 @@ export type UserOrDerivedOrOrchestratedEntityMetadata =
 	| UserDefinedEntityMetadata;
 export interface IntegrationIotOptimizedWifiBroadcastDetailDto {
 	type: IntegrationIotOptimizedWifiBroadcastDetailDtoType;
-	basicDataRateKbpsByFrequencyGHz?: IntegrationWifiBasicDataRateConfigurationDto;
-	blackoutScheduleConfiguration?: IntegrationBlackoutScheduleConfiguration;
+	basicDataRateKbpsByFrequencyGHz?: IntegrationWifiBasicDataRateConfigurationDto | undefined;
+	blackoutScheduleConfiguration?: IntegrationBlackoutScheduleConfiguration | undefined;
 	/** Defines the custom scope of devices that will broadcast this WiFi network. If null, the WiFi network will be broadcast by all Access Point capable devices. */
-	broadcastingDeviceFilter?: BroadcastingDeviceFilter;
+	broadcastingDeviceFilter?: BroadcastingDeviceFilter | undefined;
 	/** Locks 2.4GHz radio channel to 6 on all broadcasting devices */
 	channel2gLockedTo6: boolean;
 	/** Client connection filtering policy. Allow/restrict access to the WiFi network based on client device MAC addresses. */
-	clientFilteringPolicy?: IntegrationWifiClientFilteringPolicyDto;
+	clientFilteringPolicy?: IntegrationWifiClientFilteringPolicyDto | undefined;
 	clientIsolationEnabled: boolean;
 	/** Locks DTIM period to 3 for 2.4GHz radio */
 	dtimPeriod2gLockedTo3: boolean;
 	enabled: boolean;
 	hideName: boolean;
 	id: string;
-	mdnsProxyConfiguration?: MDNSFilteringConfiguration;
+	mdnsProxyConfiguration?: MDNSFilteringConfiguration | undefined;
 	metadata: UserOrDerivedOrOrchestratedEntityMetadata;
-	multicastFilteringPolicy?: MulticastFilteringPolicy;
+	multicastFilteringPolicy?: MulticastFilteringPolicy | undefined;
 	multicastToUnicastConversionEnabled: boolean;
 	name: string;
-	network?: WifiNetworkReference;
+	network?: WifiNetworkReference | undefined;
 	securityConfiguration: WifiSecurityConfigurationDetailObject;
 	/** Indicates whether Unscheduled Automatic Power Save Delivery (U-APSD) is enabled */
 	uapsdEnabled: boolean;
@@ -2315,41 +2332,41 @@ export type IntegrationStandardWifiBroadcastDetailDtoBroadcastingFrequenciesGHzL
 	Array<IntegrationStandardWifiBroadcastDetailDtoBroadcastingFrequenciesGHzItem>;
 export interface IntegrationStandardWifiBroadcastDetailDto {
 	type: IntegrationStandardWifiBroadcastDetailDtoType;
-	basicDataRateKbpsByFrequencyGHz?: IntegrationWifiBasicDataRateConfigurationDto;
-	blackoutScheduleConfiguration?: IntegrationBlackoutScheduleConfiguration;
+	basicDataRateKbpsByFrequencyGHz?: IntegrationWifiBasicDataRateConfigurationDto | undefined;
+	blackoutScheduleConfiguration?: IntegrationBlackoutScheduleConfiguration | undefined;
 	/** Defines the custom scope of devices that will broadcast this WiFi network. If null, the WiFi network will be broadcast by all Access Point capable devices. */
-	broadcastingDeviceFilter?: BroadcastingDeviceFilter;
+	broadcastingDeviceFilter?: BroadcastingDeviceFilter | undefined;
 	/** Locks 2.4GHz radio channel to 6 on all broadcasting devices */
 	channel2gLockedTo6: boolean;
 	/** Client connection filtering policy. Allow/restrict access to the WiFi network based on client device MAC addresses. */
-	clientFilteringPolicy?: IntegrationWifiClientFilteringPolicyDto;
+	clientFilteringPolicy?: IntegrationWifiClientFilteringPolicyDto | undefined;
 	clientIsolationEnabled: boolean;
 	/** Locks DTIM period to 3 for 2.4GHz radio */
 	dtimPeriod2gLockedTo3: boolean;
 	enabled: boolean;
 	hideName: boolean;
 	id: string;
-	mdnsProxyConfiguration?: MDNSFilteringConfiguration;
+	mdnsProxyConfiguration?: MDNSFilteringConfiguration | undefined;
 	metadata: UserOrDerivedOrOrchestratedEntityMetadata;
-	multicastFilteringPolicy?: MulticastFilteringPolicy;
+	multicastFilteringPolicy?: MulticastFilteringPolicy | undefined;
 	multicastToUnicastConversionEnabled: boolean;
 	name: string;
-	network?: WifiNetworkReference;
+	network?: WifiNetworkReference | undefined;
 	securityConfiguration: WifiSecurityConfigurationDetailObject;
 	/** Indicates whether Unscheduled Automatic Power Save Delivery (U-APSD) is enabled */
 	uapsdEnabled: boolean;
 	/** Indicates whether the device name is advertised in beacon frames. */
 	advertiseDeviceName: boolean;
 	arpProxyEnabled: boolean;
-	bandSteeringEnabled?: boolean;
+	bandSteeringEnabled?: boolean | undefined;
 	broadcastingFrequenciesGHz: IntegrationStandardWifiBroadcastDetailDtoBroadcastingFrequenciesGHzList;
 	bssTransitionEnabled: boolean;
-	dnsAssistanceConfiguration?: DNSAssistanceConfiguration;
-	dtimPeriodByFrequencyGHzOverride?: IntegrationWifiDtimPeriodConfigurationDto;
+	dnsAssistanceConfiguration?: DNSAssistanceConfiguration | undefined;
+	dtimPeriodByFrequencyGHzOverride?: IntegrationWifiDtimPeriodConfigurationDto | undefined;
 	/** Suggests low-signal clients to roam to a better access point. If null, then it is disabled. */
-	handoffSuggestionsConfiguration?: IntegrationWifiHandoffSuggestionsConfigurationDto;
-	hotspotConfiguration?: WifiHotspotConfiguration;
-	mloEnabled?: boolean;
+	handoffSuggestionsConfiguration?: IntegrationWifiHandoffSuggestionsConfigurationDto | undefined;
+	hotspotConfiguration?: WifiHotspotConfiguration | undefined;
+	mloEnabled?: boolean | undefined;
 }
 export type WifiBroadcastDetails =
 	| IntegrationIotOptimizedWifiBroadcastDetailDto
@@ -2378,7 +2395,7 @@ export interface DeleteFirewallZoneResponse {}
 export interface DeleteNetworkRequest {
 	siteId: string;
 	networkId: string;
-	force?: boolean;
+	force?: boolean | undefined;
 }
 export interface DeleteNetworkResponse {}
 export interface DeleteTrafficMatchingListRequest {
@@ -2391,7 +2408,7 @@ export interface DeleteVoucherRequest {
 	voucherId: string;
 }
 export interface VoucherDeletionResults {
-	vouchersDeleted?: number;
+	vouchersDeleted?: number | undefined;
 }
 export interface DeleteVouchersRequest {
 	siteId: string;
@@ -2400,7 +2417,7 @@ export interface DeleteVouchersRequest {
 export interface DeleteWifiBroadcastRequest {
 	siteId: string;
 	wifiBroadcastId: string;
-	force?: boolean;
+	force?: boolean | undefined;
 }
 export interface DeleteWifiBroadcastResponse {}
 export type DeviceRestartRequestAction = "RESTART";
@@ -2418,13 +2435,13 @@ export type GuestAccessAuthorizationRequestAction = "AUTHORIZE_GUEST_ACCESS";
 export interface GuestAccessAuthorizationRequest {
 	action: GuestAccessAuthorizationRequestAction;
 	/** (Optional) data usage limit in megabytes */
-	dataUsageLimitMBytes?: number;
+	dataUsageLimitMBytes?: number | undefined;
 	/** (Optional) download rate limit in kilobits per second */
-	rxRateLimitKbps?: number;
+	rxRateLimitKbps?: number | undefined;
 	/** (Optional) how long (in minutes) the guest will be authorized to access the network. If not specified, the default limit is used from the site settings */
-	timeLimitMinutes?: number;
+	timeLimitMinutes?: number | undefined;
 	/** (Optional) upload rate limit in kilobits per second */
-	txRateLimitKbps?: number;
+	txRateLimitKbps?: number | undefined;
 }
 export type GuestAccessUnauthorizationRequestAction = "UNAUTHORIZE_GUEST_ACCESS";
 /** Unauthorizes network access and disconnects a guest client. */
@@ -2452,21 +2469,21 @@ export interface GuestAuthorizationDetails {
 	/** Timestamp when the guest has been authorized */
 	authorizedAt: string;
 	/** (Optional) data usage limit in megabytes */
-	dataUsageLimitMBytes?: number;
+	dataUsageLimitMBytes?: number | undefined;
 	/** Timestamp when the guest will get automatically unauthorized */
 	expiresAt: string;
 	/** (Optional) download rate limit in kilobits per second */
-	rxRateLimitKbps?: number;
+	rxRateLimitKbps?: number | undefined;
 	/** (Optional) upload rate limit in kilobits per second */
-	txRateLimitKbps?: number;
-	usage?: GuestAuthorizationUsageDetails;
+	txRateLimitKbps?: number | undefined;
+	usage?: GuestAuthorizationUsageDetails | undefined;
 }
 export interface GuestAccessAuthorizationResponse {
 	action: GuestAccessAuthorizationResponseAction;
 	/** Granted guest authorization */
 	grantedAuthorization: GuestAuthorizationDetails;
 	/** (Optional) Revoked authorization in case the guest was already authorized at the time of this request */
-	revokedAuthorization?: GuestAuthorizationDetails;
+	revokedAuthorization?: GuestAuthorizationDetails | undefined;
 }
 export type GuestAccessUnauthorizationResponseAction = "UNAUTHORIZE_GUEST_ACCESS";
 export interface GuestAccessUnauthorizationResponse {
@@ -2501,9 +2518,9 @@ export interface ACLRuleOrdering {
 }
 export interface GetAclRulePageRequest {
 	siteId: string;
-	offset?: number;
-	limit?: number;
-	filter?: string;
+	offset?: number | undefined;
+	limit?: number | undefined;
+	filter?: string | undefined;
 }
 export type ACLRuleObject = IntegrationIpAclRuleDto | IntegrationMacAclRuleDto;
 export type IntegrationAclRulePageDtoDataList = Array<ACLRuleObject>;
@@ -2525,33 +2542,33 @@ export interface GetAdoptedDeviceLatestStatisticsRequest {
 export type LatestStatisticsForWirelessRadioFrequencyGHz = 2.4 | 5 | 6 | 60;
 export interface LatestStatisticsForWirelessRadio {
 	frequencyGHz: LatestStatisticsForWirelessRadioFrequencyGHz;
-	txRetriesPct?: number;
+	txRetriesPct?: number | undefined;
 }
 export type LatestStatisticsForDeviceInterfacesRadiosList = Array<LatestStatisticsForWirelessRadio>;
 export interface LatestStatisticsForDeviceInterfaces {
-	radios?: LatestStatisticsForDeviceInterfacesRadiosList;
+	radios?: LatestStatisticsForDeviceInterfacesRadiosList | undefined;
 }
 export interface LatestStatisticsForADeviceUplinkInterface {
-	rxRateBps?: number;
-	txRateBps?: number;
+	rxRateBps?: number | undefined;
+	txRateBps?: number | undefined;
 }
 export interface LatestStatisticsForADevice {
-	cpuUtilizationPct?: number;
+	cpuUtilizationPct?: number | undefined;
 	interfaces: LatestStatisticsForDeviceInterfaces;
-	lastHeartbeatAt?: string;
-	loadAverage15Min?: number;
-	loadAverage1Min?: number;
-	loadAverage5Min?: number;
-	memoryUtilizationPct?: number;
-	nextHeartbeatAt?: string;
-	uplink?: LatestStatisticsForADeviceUplinkInterface;
-	uptimeSec?: number;
+	lastHeartbeatAt?: string | undefined;
+	loadAverage15Min?: number | undefined;
+	loadAverage1Min?: number | undefined;
+	loadAverage5Min?: number | undefined;
+	memoryUtilizationPct?: number | undefined;
+	nextHeartbeatAt?: string | undefined;
+	uplink?: LatestStatisticsForADeviceUplinkInterface | undefined;
+	uptimeSec?: number | undefined;
 }
 export interface GetAdoptedDeviceOverviewPageRequest {
 	siteId: string;
-	offset?: number;
-	limit?: number;
-	filter?: string;
+	offset?: number | undefined;
+	limit?: number | undefined;
+	filter?: string | undefined;
 }
 export type AdoptedDeviceOverviewFeaturesItem = "switching" | "accessPoint" | "gateway";
 export type AdoptedDeviceOverviewFeaturesList = Array<AdoptedDeviceOverviewFeaturesItem>;
@@ -2571,7 +2588,7 @@ export type AdoptedDeviceOverviewState =
 export interface AdoptedDeviceOverview {
 	features: AdoptedDeviceOverviewFeaturesList;
 	firmwareUpdatable: boolean;
-	firmwareVersion?: string;
+	firmwareVersion?: string | undefined;
 	id: string;
 	interfaces: AdoptedDeviceOverviewInterfacesList;
 	ipAddress: string;
@@ -2601,27 +2618,27 @@ export interface DefaultClientAccessDetails {
 export interface TeleportClientConnectionDetails {
 	type: TeleportClientConnectionDetailsType;
 	access: DefaultClientAccessDetails;
-	connectedAt?: string;
+	connectedAt?: string | undefined;
 	id: string;
-	ipAddress?: string;
+	ipAddress?: string | undefined;
 	name: string;
 }
 export type VPNClientConnectionDetailsType = "VPN";
 export interface VPNClientConnectionDetails {
 	type: VPNClientConnectionDetailsType;
 	access: unknown;
-	connectedAt?: string;
+	connectedAt?: string | undefined;
 	id: string;
-	ipAddress?: string;
+	ipAddress?: string | undefined;
 	name: string;
 }
 export type WiredClientDetailsType = "WIRED";
 export interface WiredClientDetails {
 	type: WiredClientDetailsType;
 	access: unknown;
-	connectedAt?: string;
+	connectedAt?: string | undefined;
 	id: string;
-	ipAddress?: string;
+	ipAddress?: string | undefined;
 	name: string;
 	macAddress: string;
 	uplinkDeviceId: string;
@@ -2630,9 +2647,9 @@ export type WirelessClientDetailsType = "WIRELESS";
 export interface WirelessClientDetails {
 	type: WirelessClientDetailsType;
 	access: unknown;
-	connectedAt?: string;
+	connectedAt?: string | undefined;
 	id: string;
-	ipAddress?: string;
+	ipAddress?: string | undefined;
 	name: string;
 	macAddress: string;
 	uplinkDeviceId: string;
@@ -2645,35 +2662,35 @@ export type ClientDetails =
 export type GetConnectedClientDetailsResponse = ClientDetails;
 export interface GetConnectedClientOverviewPageRequest {
 	siteId: string;
-	offset?: number;
-	limit?: number;
-	filter?: string;
+	offset?: number | undefined;
+	limit?: number | undefined;
+	filter?: string | undefined;
 }
 export type TeleportClientConnectionOverviewType = "TELEPORT";
 export interface TeleportClientConnectionOverview {
 	type: TeleportClientConnectionOverviewType;
 	access: unknown;
-	connectedAt?: string;
+	connectedAt?: string | undefined;
 	id: string;
-	ipAddress?: string;
+	ipAddress?: string | undefined;
 	name: string;
 }
 export type VPNClientConnectionOverviewType = "VPN";
 export interface VPNClientConnectionOverview {
 	type: VPNClientConnectionOverviewType;
 	access: unknown;
-	connectedAt?: string;
+	connectedAt?: string | undefined;
 	id: string;
-	ipAddress?: string;
+	ipAddress?: string | undefined;
 	name: string;
 }
 export type WiredClientOverviewType = "WIRED";
 export interface WiredClientOverview {
 	type: WiredClientOverviewType;
 	access: unknown;
-	connectedAt?: string;
+	connectedAt?: string | undefined;
 	id: string;
-	ipAddress?: string;
+	ipAddress?: string | undefined;
 	name: string;
 	macAddress: string;
 	uplinkDeviceId: string;
@@ -2682,9 +2699,9 @@ export type WirelessClientOverviewType = "WIRELESS";
 export interface WirelessClientOverview {
 	type: WirelessClientOverviewType;
 	access: unknown;
-	connectedAt?: string;
+	connectedAt?: string | undefined;
 	id: string;
-	ipAddress?: string;
+	ipAddress?: string | undefined;
 	name: string;
 	macAddress: string;
 	uplinkDeviceId: string;
@@ -2703,9 +2720,9 @@ export interface ClientOverviewPage {
 	totalCount: number;
 }
 export interface GetCountriesRequest {
-	offset?: number;
-	limit?: number;
-	filter?: string;
+	offset?: number | undefined;
+	limit?: number | undefined;
+	filter?: string | undefined;
 }
 export interface CountryDefinition {
 	/** The country code in ISO 3166-1 alpha-2 format. */
@@ -2724,10 +2741,10 @@ export interface CountryDefinitionPage {
 export type FilterableEntityNestedEntitiesMap = { [key: string]: unknown | undefined };
 export type FilterPathNamesList = Array<string>;
 export interface FilterPath {
-	depth?: number;
-	name?: string;
-	names?: FilterPathNamesList;
-	parent?: unknown;
+	depth?: number | undefined;
+	name?: string | undefined;
+	names?: FilterPathNamesList | undefined;
+	parent?: unknown | undefined;
 }
 export type FilterablePropertyTypeAllowedFunctionsItem =
 	| "IS_NULL"
@@ -2771,30 +2788,30 @@ export type FilterablePropertyTypeSupportedFunctionsList = Array<
 >;
 export type FilterablePropertyTypeValueType = "STRING" | "INTEGER" | "DECIMAL" | "UUID" | "TIMESTAMP" | "BOOLEAN";
 export interface FilterablePropertyType {
-	allowedFunctions?: FilterablePropertyTypeAllowedFunctionsList;
-	supportedFunctions?: FilterablePropertyTypeSupportedFunctionsList;
-	valueType?: FilterablePropertyTypeValueType | (string & {});
+	allowedFunctions?: FilterablePropertyTypeAllowedFunctionsList | undefined;
+	supportedFunctions?: FilterablePropertyTypeSupportedFunctionsList | undefined;
+	valueType?: FilterablePropertyTypeValueType | (string & {}) | undefined;
 }
 export interface FilterableProperty {
-	name?: string;
-	path?: FilterPath;
-	type?: FilterablePropertyType;
+	name?: string | undefined;
+	path?: FilterPath | undefined;
+	type?: FilterablePropertyType | undefined;
 }
 export type FilterableEntityPropertiesMap = { [key: string]: FilterableProperty | undefined };
 export interface FilterableEntity {
-	name?: string;
-	nestedEntities?: FilterableEntityNestedEntitiesMap;
-	path?: FilterPath;
-	properties?: FilterableEntityPropertiesMap;
+	name?: string | undefined;
+	nestedEntities?: FilterableEntityNestedEntitiesMap | undefined;
+	path?: FilterPath | undefined;
+	properties?: FilterableEntityPropertiesMap | undefined;
 }
 export interface FilterExpression {
-	entity?: FilterableEntity;
+	entity?: FilterableEntity | undefined;
 }
 export interface GetDeviceTagPageRequest {
 	siteId: string;
-	offset?: number;
-	limit?: number;
-	filter?: FilterExpression;
+	offset?: number | undefined;
+	limit?: number | undefined;
+	filter?: FilterExpression | undefined;
 }
 export type DeviceTagDeviceIdsList = Array<string>;
 export type UserOrOrchestratedEntityMetadata = OrchestratedEntityMetadata | UserDefinedEntityMetadata;
@@ -2819,9 +2836,9 @@ export interface GetDnsPolicyRequest {
 export type GetDnsPolicyResponse = DNSPolicy;
 export interface GetDnsPolicyPageRequest {
 	siteId: string;
-	offset?: number;
-	limit?: number;
-	filter?: string;
+	offset?: number | undefined;
+	limit?: number | undefined;
+	filter?: string | undefined;
 }
 export type IntegrationDnsPolicyPageDtoDataList = Array<DNSPolicy>;
 export interface IntegrationDnsPolicyPageDto {
@@ -2832,9 +2849,9 @@ export interface IntegrationDnsPolicyPageDto {
 	totalCount: number;
 }
 export interface GetDpiApplicationCategoriesRequest {
-	offset?: number;
-	limit?: number;
-	filter?: string;
+	offset?: number | undefined;
+	limit?: number | undefined;
+	filter?: string | undefined;
 }
 export interface DPICategory {
 	id: number;
@@ -2849,9 +2866,9 @@ export interface DPICategoryPage {
 	totalCount: number;
 }
 export interface GetDpiApplicationsRequest {
-	offset?: number;
-	limit?: number;
-	filter?: string;
+	offset?: number | undefined;
+	limit?: number | undefined;
+	filter?: string | undefined;
 }
 export type DPIApplication = DPICategory;
 export type DPIApplicationPageDataList = Array<DPICategory>;
@@ -2864,9 +2881,9 @@ export interface DPIApplicationPage {
 }
 export interface GetFirewallPoliciesRequest {
 	siteId: string;
-	offset?: number;
-	limit?: number;
-	filter?: string;
+	offset?: number | undefined;
+	limit?: number | undefined;
+	filter?: string | undefined;
 }
 export type FirewallPolicyPageDataList = Array<FirewallPolicy>;
 export interface FirewallPolicyPage {
@@ -2900,9 +2917,9 @@ export interface GetFirewallZoneRequest {
 }
 export interface GetFirewallZonesRequest {
 	siteId: string;
-	offset?: number;
-	limit?: number;
-	filter?: string;
+	offset?: number | undefined;
+	limit?: number | undefined;
+	filter?: string | undefined;
 }
 export type FirewallZonesPageDataList = Array<FirewallZone>;
 export interface FirewallZonesPage {
@@ -2961,9 +2978,9 @@ export type LAGDetails = IntegrationLocalLagGlobalDto | IntegrationMcLagGlobalDt
 export type GetLagResponse = LAGDetails;
 export interface GetLagPageRequest {
 	siteId: string;
-	offset?: number;
-	limit?: number;
-	filter?: string;
+	offset?: number | undefined;
+	limit?: number | undefined;
+	filter?: string | undefined;
 }
 export type IntegrationLagPageDtoDataList = Array<LAGDetails>;
 export interface IntegrationLagPageDto {
@@ -3001,9 +3018,9 @@ export interface IntegrationMcLagDomainDto {
 }
 export interface GetMcLagDomainPageRequest {
 	siteId: string;
-	offset?: number;
-	limit?: number;
-	filter?: string;
+	offset?: number | undefined;
+	limit?: number | undefined;
+	filter?: string | undefined;
 }
 export type IntegrationMcLagDomainDtoPageDtoDataList = Array<IntegrationMcLagDomainDto>;
 export interface IntegrationMcLagDomainDtoPageDto {
@@ -3040,7 +3057,7 @@ export interface NetworkReferenceResource {
 	/** Number of references of this type */
 	referenceCount: number;
 	/** List of references, present only if resourceType has API model defined */
-	references?: NetworkReferenceResourceReferencesList;
+	references?: NetworkReferenceResourceReferencesList | undefined;
 	resourceType: NetworkReferenceResourceResourceType;
 }
 /** List of network reference resources */
@@ -3051,9 +3068,9 @@ export interface NetworkReferences {
 }
 export interface GetNetworksOverviewPageRequest {
 	siteId: string;
-	offset?: number;
-	limit?: number;
-	filter?: string;
+	offset?: number | undefined;
+	limit?: number | undefined;
+	filter?: string | undefined;
 }
 export type GatewayManagedNetworkOverviewManagement = "GATEWAY";
 export interface GatewayManagedNetworkOverview {
@@ -3066,7 +3083,7 @@ export interface GatewayManagedNetworkOverview {
 	name: string;
 	/** VLAN ID. Must be 1 for the default network and >= 2 for additional networks. */
 	vlanId: number;
-	zoneId?: string;
+	zoneId?: string | undefined;
 }
 export type SwitchManagedNetworkOverviewManagement = "SWITCH";
 export interface SwitchManagedNetworkOverview {
@@ -3104,9 +3121,9 @@ export interface NetworkOverviewPage {
 	totalCount: number;
 }
 export interface GetPendingDevicePageRequest {
-	offset?: number;
-	limit?: number;
-	filter?: string;
+	offset?: number | undefined;
+	limit?: number | undefined;
+	filter?: string | undefined;
 }
 export type DevicePendingAdoptionAdoptionTargetSiteIdsList = Array<string>;
 export type DevicePendingAdoptionFeaturesItem = "switching" | "accessPoint" | "gateway";
@@ -3126,7 +3143,7 @@ export interface DevicePendingAdoption {
 	adoptionTargetSiteIds: DevicePendingAdoptionAdoptionTargetSiteIdsList;
 	features: DevicePendingAdoptionFeaturesList;
 	firmwareUpdatable: boolean;
-	firmwareVersion?: string;
+	firmwareVersion?: string | undefined;
 	ipAddress: string;
 	macAddress: string;
 	model: string;
@@ -3143,9 +3160,9 @@ export interface DevicePendingAdoptionPage {
 }
 export interface GetRadiusProfileOverviewPageRequest {
 	siteId: string;
-	offset?: number;
-	limit?: number;
-	filter?: string;
+	offset?: number | undefined;
+	limit?: number | undefined;
+	filter?: string | undefined;
 }
 export interface RadiusProfileOverview {
 	id: string;
@@ -3161,9 +3178,9 @@ export interface RadiusProfileOverviewPage {
 	totalCount: number;
 }
 export interface GetSiteOverviewPageRequest {
-	offset?: number;
-	limit?: number;
-	filter?: string;
+	offset?: number | undefined;
+	limit?: number | undefined;
+	filter?: string | undefined;
 }
 export interface SiteOverview {
 	id: string;
@@ -3181,9 +3198,9 @@ export interface SiteOverviewPage {
 }
 export interface GetSiteToSiteVpnTunnelPageRequest {
 	siteId: string;
-	offset?: number;
-	limit?: number;
-	filter?: string;
+	offset?: number | undefined;
+	limit?: number | undefined;
+	filter?: string | undefined;
 }
 export type IntegrationSiteToSiteIpsecTunnelOverviewDtoType = "IPSEC";
 export type IntegrationDerivedSiteToSiteTunnelMetadataOrigin = "DERIVED";
@@ -3240,12 +3257,12 @@ export type IntegrationSwitchStackUnitDtoRole = "ACTIVE_CONTROLLER" | "BACKUP_CO
 export interface IntegrationSwitchStackUnitDto {
 	id: number;
 	macAddress: string;
-	order?: number;
-	role?: IntegrationSwitchStackUnitDtoRole;
+	order?: number | undefined;
+	role?: IntegrationSwitchStackUnitDtoRole | undefined;
 }
 export type IntegrationSwitchStackDtoUnitsList = Array<IntegrationSwitchStackUnitDto>;
 export interface IntegrationSwitchStackDto {
-	deviceId?: string;
+	deviceId?: string | undefined;
 	id: string;
 	lags: IntegrationSwitchStackDtoLagsList;
 	metadata: UserDefinedEntityMetadata;
@@ -3254,9 +3271,9 @@ export interface IntegrationSwitchStackDto {
 }
 export interface GetSwitchStackPageRequest {
 	siteId: string;
-	offset?: number;
-	limit?: number;
-	filter?: string;
+	offset?: number | undefined;
+	limit?: number | undefined;
+	filter?: string | undefined;
 }
 export type IntegrationSwitchStackDtoPageDtoDataList = Array<IntegrationSwitchStackDto>;
 export interface IntegrationSwitchStackDtoPageDto {
@@ -3273,9 +3290,9 @@ export interface GetTrafficMatchingListRequest {
 export type GetTrafficMatchingListResponse = TrafficMatchingList;
 export interface GetTrafficMatchingListsRequest {
 	siteId: string;
-	offset?: number;
-	limit?: number;
-	filter?: string;
+	offset?: number | undefined;
+	limit?: number | undefined;
+	filter?: string | undefined;
 }
 export type TrafficMatchingListsPageDataList = Array<TrafficMatchingList>;
 export interface TrafficMatchingListsPage {
@@ -3291,9 +3308,9 @@ export interface GetVoucherRequest {
 }
 export interface GetVouchersRequest {
 	siteId: string;
-	offset?: number;
-	limit?: number;
-	filter?: string;
+	offset?: number | undefined;
+	limit?: number | undefined;
+	filter?: string | undefined;
 }
 export type HotspotVoucherDetailPageDataList = Array<HotspotVoucherDetails>;
 export interface HotspotVoucherDetailPage {
@@ -3305,9 +3322,9 @@ export interface HotspotVoucherDetailPage {
 }
 export interface GetVpnServerPageRequest {
 	siteId: string;
-	offset?: number;
-	limit?: number;
-	filter?: string;
+	offset?: number | undefined;
+	limit?: number | undefined;
+	filter?: string | undefined;
 }
 export type IntegrationL2tpServerOverviewDtoType = "L2TP";
 export interface IntegrationL2tpServerOverviewDto {
@@ -3365,8 +3382,8 @@ export interface IntegrationVpnServerOverviewPageDto {
 }
 export interface GetWansOverviewPageRequest {
 	siteId: string;
-	offset?: number;
-	limit?: number;
+	offset?: number | undefined;
+	limit?: number | undefined;
 }
 export interface WANOverview {
 	id: string;
@@ -3387,9 +3404,9 @@ export interface GetWifiBroadcastDetailsRequest {
 export type GetWifiBroadcastDetailsResponse = WifiBroadcastDetails;
 export interface GetWifiBroadcastPageRequest {
 	siteId: string;
-	offset?: number;
-	limit?: number;
-	filter?: string;
+	offset?: number | undefined;
+	limit?: number | undefined;
+	filter?: string | undefined;
 }
 export type IntegrationIotOptimizedWifiBroadcastOverviewDtoType = "IOT_OPTIMIZED";
 export type IntegrationWifiOpenSecurityConfigurationOverviewDtoType = "OPEN";
@@ -3405,7 +3422,9 @@ export type IntegrationWifiWpa2PersonalSecurityConfigurationOverviewDtoPreshared
 	Array<WifiNetworkReference>;
 export interface IntegrationWifiWpa2PersonalSecurityConfigurationOverviewDto {
 	type: IntegrationWifiWpa2PersonalSecurityConfigurationOverviewDtoType;
-	presharedKeyNetworkIds?: IntegrationWifiWpa2PersonalSecurityConfigurationOverviewDtoPresharedKeyNetworkIdsList;
+	presharedKeyNetworkIds?:
+		| IntegrationWifiWpa2PersonalSecurityConfigurationOverviewDtoPresharedKeyNetworkIdsList
+		| undefined;
 }
 export type IntegrationWifiWpa2Wpa3EnterpriseSecurityConfigurationOverviewDtoType = "WPA2_WPA3_ENTERPRISE";
 export interface IntegrationWifiWpa2Wpa3EnterpriseSecurityConfigurationOverviewDto {
@@ -3434,12 +3453,12 @@ export type WifiSecurityConfigurationOverview =
 export interface IntegrationIotOptimizedWifiBroadcastOverviewDto {
 	type: IntegrationIotOptimizedWifiBroadcastOverviewDtoType;
 	/** Defines the custom scope of devices that will broadcast this WiFi network. If null, the WiFi network will be broadcast by all Access Point capable devices. */
-	broadcastingDeviceFilter?: BroadcastingDeviceFilter;
+	broadcastingDeviceFilter?: BroadcastingDeviceFilter | undefined;
 	enabled: boolean;
 	id: string;
 	metadata: UserOrDerivedOrOrchestratedEntityMetadata;
 	name: string;
-	network?: WifiNetworkReference;
+	network?: WifiNetworkReference | undefined;
 	securityConfiguration: WifiSecurityConfigurationOverview;
 }
 export type IntegrationStandardWifiBroadcastOverviewDtoType = "STANDARD";
@@ -3453,15 +3472,15 @@ export interface IntegrationWifiHotspotConfigurationOverviewDto {
 export interface IntegrationStandardWifiBroadcastOverviewDto {
 	type: IntegrationStandardWifiBroadcastOverviewDtoType;
 	/** Defines the custom scope of devices that will broadcast this WiFi network. If null, the WiFi network will be broadcast by all Access Point capable devices. */
-	broadcastingDeviceFilter?: BroadcastingDeviceFilter;
+	broadcastingDeviceFilter?: BroadcastingDeviceFilter | undefined;
 	enabled: boolean;
 	id: string;
 	metadata: UserOrDerivedOrOrchestratedEntityMetadata;
 	name: string;
-	network?: WifiNetworkReference;
+	network?: WifiNetworkReference | undefined;
 	securityConfiguration: WifiSecurityConfigurationOverview;
 	broadcastingFrequenciesGHz: IntegrationStandardWifiBroadcastOverviewDtoBroadcastingFrequenciesGHzList;
-	hotspotConfiguration?: IntegrationWifiHotspotConfigurationOverviewDto;
+	hotspotConfiguration?: IntegrationWifiHotspotConfigurationOverviewDto | undefined;
 }
 export type WifiBroadcastOverview =
 	| IntegrationIotOptimizedWifiBroadcastOverviewDto
@@ -3477,7 +3496,7 @@ export interface IntegrationWifiBroadcastPageDto {
 export interface PatchFirewallPolicyRequest {
 	siteId: string;
 	firewallPolicyId: string;
-	loggingEnabled?: boolean;
+	loggingEnabled?: boolean | undefined;
 }
 export interface RemoveDeviceRequest {
 	siteId: string;
@@ -3513,17 +3532,17 @@ export interface UpdateFirewallPolicyRequest {
 	firewallPolicyId: string;
 	action: FirewallPolicyAction;
 	/** Match on firewall connection state. If null, matches all connection states. */
-	connectionStateFilter?: UpdateFirewallPolicyRequestConnectionStateFilterList;
-	description?: string;
+	connectionStateFilter?: UpdateFirewallPolicyRequestConnectionStateFilterList | undefined;
+	description?: string | undefined;
 	destination: FirewallPolicyDestination;
 	enabled: boolean;
 	ipProtocolScope: FirewallPolicyIPProtocolScope;
 	/** Match on traffic encrypted, or not encrypted by IPsec. If null, matches all traffic. */
-	ipsecFilter?: UpdateFirewallPolicyRequestIpsecFilter | (string & {});
+	ipsecFilter?: UpdateFirewallPolicyRequestIpsecFilter | (string & {}) | undefined;
 	/** Generate syslog entries when traffic is matched. Such entries are sent to a remote syslog server. */
 	loggingEnabled: boolean;
 	name: string;
-	schedule?: FirewallSchedule;
+	schedule?: FirewallSchedule | undefined;
 	source: FirewallPolicySource;
 }
 export interface UpdateFirewallPolicyOrderingRequest {
@@ -3570,9 +3589,12 @@ export const adoptDevice: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(0, __c0, 0) as any as S.Schema<AdoptDeviceRequest>,
 	output: __S(75, __c2, 11) as any as S.Schema<AdoptedDeviceDetails>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "AdoptDevice",
 }));
 
 export type CreateAclRuleError = UnifiNetworkOpError;
@@ -3585,9 +3607,12 @@ export const createAclRule: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(128, __c4, 0) as any as S.Schema<CreateAclRuleRequest>,
 	output: __S(192, __c6, 0) as any as S.Schema<CreateAclRuleResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "CreateAclRule",
 }));
 
 export type CreateDnsPolicyError = UnifiNetworkOpError;
@@ -3600,9 +3625,12 @@ export const createDnsPolicy: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(736, __c23, 0) as any as S.Schema<CreateDnsPolicyRequest>,
 	output: __S(800, __c25, 0) as any as S.Schema<CreateDnsPolicyResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "CreateDnsPolicy",
 }));
 
 export type CreateFirewallPolicyError = UnifiNetworkOpError;
@@ -3615,9 +3643,12 @@ export const createFirewallPolicy: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(1248, __c39, 0) as any as S.Schema<CreateFirewallPolicyRequest>,
 	output: __S(1332, __c41, 20) as any as S.Schema<FirewallPolicy>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "CreateFirewallPolicy",
 }));
 
 export type CreateFirewallZoneError = UnifiNetworkOpError;
@@ -3630,9 +3661,12 @@ export const createFirewallZone: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(1856, __c58, 0) as any as S.Schema<CreateFirewallZoneRequest>,
 	output: __S(1888, __c59, 0) as any as S.Schema<FirewallZone>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "CreateFirewallZone",
 }));
 
 export type CreateNetworkError = UnifiNetworkOpError;
@@ -3645,9 +3679,12 @@ export const createNetwork: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(2368, __c74, 0) as any as S.Schema<CreateNetworkRequest>,
 	output: __S(2426, __c75, 26) as any as S.Schema<CreateNetworkResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "CreateNetwork",
 }));
 
 export type CreateTrafficMatchingListError = UnifiNetworkOpError;
@@ -3660,9 +3697,12 @@ export const createTrafficMatchingList: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(2816, __c88, 0) as any as S.Schema<CreateTrafficMatchingListRequest>,
 	output: __S(2880, __c90, 0) as any as S.Schema<CreateTrafficMatchingListResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "CreateTrafficMatchingList",
 }));
 
 export type CreateVouchersError = UnifiNetworkOpError;
@@ -3675,9 +3715,12 @@ export const createVouchers: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(3264, __c102, 0) as any as S.Schema<CreateVouchersRequest>,
 	output: __S(3265, __c102, 1) as any as S.Schema<IntegrationVoucherCreationResultDto>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "CreateVouchers",
 }));
 
 export type CreateWifiBroadcastError = UnifiNetworkOpError;
@@ -3690,9 +3733,12 @@ export const createWifiBroadcast: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(3456, __c108, 0) as any as S.Schema<CreateWifiBroadcastRequest>,
 	output: __S(3593, __c112, 9) as any as S.Schema<CreateWifiBroadcastResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "CreateWifiBroadcast",
 }));
 
 export type DeleteAclRuleError = UnifiNetworkOpError;
@@ -3705,9 +3751,12 @@ export const deleteAclRule: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(3648, __c114, 0) as any as S.Schema<DeleteAclRuleRequest>,
 	output: __S(3680, __c115, 0) as any as S.Schema<DeleteAclRuleResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "DeleteAclRule",
 }));
 
 export type DeleteDnsPolicyError = UnifiNetworkOpError;
@@ -3720,9 +3769,12 @@ export const deleteDnsPolicy: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(384, __c12, 0) as any as S.Schema<DeleteDnsPolicyRequest>,
 	output: __S(3680, __c115, 0) as any as S.Schema<DeleteDnsPolicyResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "DeleteDnsPolicy",
 }));
 
 export type DeleteFirewallPolicyError = UnifiNetworkOpError;
@@ -3735,9 +3787,12 @@ export const deleteFirewallPolicy: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(416, __c13, 0) as any as S.Schema<DeleteFirewallPolicyRequest>,
 	output: __S(3680, __c115, 0) as any as S.Schema<DeleteFirewallPolicyResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "DeleteFirewallPolicy",
 }));
 
 export type DeleteFirewallZoneError = UnifiNetworkOpError;
@@ -3750,9 +3805,12 @@ export const deleteFirewallZone: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(448, __c14, 0) as any as S.Schema<DeleteFirewallZoneRequest>,
 	output: __S(3680, __c115, 0) as any as S.Schema<DeleteFirewallZoneResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "DeleteFirewallZone",
 }));
 
 export type DeleteNetworkError = UnifiNetworkOpError;
@@ -3765,9 +3823,12 @@ export const deleteNetwork: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(480, __c15, 0) as any as S.Schema<DeleteNetworkRequest>,
 	output: __S(3680, __c115, 0) as any as S.Schema<DeleteNetworkResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "DeleteNetwork",
 }));
 
 export type DeleteTrafficMatchingListError = UnifiNetworkOpError;
@@ -3780,9 +3841,12 @@ export const deleteTrafficMatchingList: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(512, __c16, 0) as any as S.Schema<DeleteTrafficMatchingListRequest>,
 	output: __S(3680, __c115, 0) as any as S.Schema<DeleteTrafficMatchingListResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "DeleteTrafficMatchingList",
 }));
 
 export type DeleteVoucherError = UnifiNetworkOpError;
@@ -3795,9 +3859,12 @@ export const deleteVoucher: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(544, __c17, 0) as any as S.Schema<DeleteVoucherRequest>,
 	output: __S(576, __c18, 0) as any as S.Schema<VoucherDeletionResults>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "DeleteVoucher",
 }));
 
 export type DeleteVouchersError = UnifiNetworkOpError;
@@ -3810,9 +3877,12 @@ export const deleteVouchers: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(608, __c19, 0) as any as S.Schema<DeleteVouchersRequest>,
 	output: __S(576, __c18, 0) as any as S.Schema<VoucherDeletionResults>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "DeleteVouchers",
 }));
 
 export type DeleteWifiBroadcastError = UnifiNetworkOpError;
@@ -3825,9 +3895,12 @@ export const deleteWifiBroadcast: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(640, __c20, 0) as any as S.Schema<DeleteWifiBroadcastRequest>,
 	output: __S(3680, __c115, 0) as any as S.Schema<DeleteWifiBroadcastResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "DeleteWifiBroadcast",
 }));
 
 export type ExecuteAdoptedDeviceActionError = UnifiNetworkOpError;
@@ -3840,9 +3913,12 @@ export const executeAdoptedDeviceAction: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(672, __c21, 0) as any as S.Schema<ExecuteAdoptedDeviceActionRequest>,
 	output: __S(3680, __c115, 0) as any as S.Schema<ExecuteAdoptedDeviceActionResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "ExecuteAdoptedDeviceAction",
 }));
 
 export type ExecuteConnectedClientActionError = UnifiNetworkOpError;
@@ -3855,9 +3931,12 @@ export const executeConnectedClientAction: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(706, __c22, 2) as any as S.Schema<ExecuteConnectedClientActionRequest>,
 	output: __S(712, __c22, 8) as any as S.Schema<ExecuteConnectedClientActionResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "ExecuteConnectedClientAction",
 }));
 
 export type ExecutePortActionError = UnifiNetworkOpError;
@@ -3870,9 +3949,12 @@ export const executePortAction: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(864, __c27, 0) as any as S.Schema<ExecutePortActionRequest>,
 	output: __S(3680, __c115, 0) as any as S.Schema<ExecutePortActionResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "ExecutePortAction",
 }));
 
 export type GetAclRuleError = UnifiNetworkOpError;
@@ -3885,9 +3967,12 @@ export const getAclRule: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(896, __c28, 0) as any as S.Schema<GetAclRuleRequest>,
 	output: __S(192, __c6, 0) as any as S.Schema<GetAclRuleResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "GetAclRule",
 }));
 
 export type GetAclRuleOrderingError = UnifiNetworkOpError;
@@ -3900,9 +3985,12 @@ export const getAclRuleOrdering: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(928, __c29, 0) as any as S.Schema<GetAclRuleOrderingRequest>,
 	output: __S(960, __c30, 0) as any as S.Schema<ACLRuleOrdering>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "GetAclRuleOrdering",
 }));
 
 export type GetAclRulePageError = UnifiNetworkOpError;
@@ -3917,9 +4005,12 @@ export const getAclRulePage: API.PaginatedOperationMethod<
 	() => ({
 		input: __S(992, __c31, 0) as any as S.Schema<GetAclRulePageRequest>,
 		output: __S(994, __c31, 2) as any as S.Schema<IntegrationAclRulePageDto>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetAclRulePage",
 		pagination: {
 			mode: "token",
 			inputToken: "offset",
@@ -3941,9 +4032,12 @@ export const getAdoptedDeviceDetails: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(1024, __c32, 0) as any as S.Schema<GetAdoptedDeviceDetailsRequest>,
 	output: __S(75, __c2, 11) as any as S.Schema<AdoptedDeviceDetails>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "GetAdoptedDeviceDetails",
 }));
 
 export type GetAdoptedDeviceLatestStatisticsError = UnifiNetworkOpError;
@@ -3956,9 +4050,12 @@ export const getAdoptedDeviceLatestStatistics: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(1056, __c33, 0) as any as S.Schema<GetAdoptedDeviceLatestStatisticsRequest>,
 	output: __S(1061, __c33, 5) as any as S.Schema<LatestStatisticsForADevice>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "GetAdoptedDeviceLatestStatistics",
 }));
 
 export type GetAdoptedDeviceOverviewPageError = UnifiNetworkOpError;
@@ -3973,9 +4070,12 @@ export const getAdoptedDeviceOverviewPage: API.PaginatedOperationMethod<
 	() => ({
 		input: __S(1088, __c34, 0) as any as S.Schema<GetAdoptedDeviceOverviewPageRequest>,
 		output: __S(1091, __c34, 3) as any as S.Schema<AdoptedDeviceOverviewPage>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetAdoptedDeviceOverviewPage",
 		pagination: {
 			mode: "token",
 			inputToken: "offset",
@@ -3997,9 +4097,12 @@ export const getConnectedClientDetails: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(1120, __c35, 0) as any as S.Schema<GetConnectedClientDetailsRequest>,
 	output: __S(1123, __c35, 3) as any as S.Schema<GetConnectedClientDetailsResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "GetConnectedClientDetails",
 }));
 
 export type GetConnectedClientOverviewPageError = UnifiNetworkOpError;
@@ -4014,9 +4117,12 @@ export const getConnectedClientOverviewPage: API.PaginatedOperationMethod<
 	() => ({
 		input: __S(1184, __c37, 0) as any as S.Schema<GetConnectedClientOverviewPageRequest>,
 		output: __S(1187, __c37, 3) as any as S.Schema<ClientOverviewPage>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetConnectedClientOverviewPage",
 		pagination: {
 			mode: "token",
 			inputToken: "offset",
@@ -4040,9 +4146,12 @@ export const getCountries: API.PaginatedOperationMethod<
 	() => ({
 		input: __S(1216, __c38, 0) as any as S.Schema<GetCountriesRequest>,
 		output: __S(1219, __c38, 3) as any as S.Schema<CountryDefinitionPage>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetCountries",
 		pagination: {
 			mode: "token",
 			inputToken: "offset",
@@ -4066,9 +4175,12 @@ export const getDeviceTagPage: API.PaginatedOperationMethod<
 	() => ({
 		input: __S(1479, __c46, 7) as any as S.Schema<GetDeviceTagPageRequest>,
 		output: __S(1482, __c46, 10) as any as S.Schema<IntegrationDeviceTagPageDto>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetDeviceTagPage",
 		pagination: {
 			mode: "token",
 			inputToken: "offset",
@@ -4090,9 +4202,12 @@ export const getDnsPolicy: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(1504, __c47, 0) as any as S.Schema<GetDnsPolicyRequest>,
 	output: __S(800, __c25, 0) as any as S.Schema<GetDnsPolicyResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "GetDnsPolicy",
 }));
 
 export type GetDnsPolicyPageError = UnifiNetworkOpError;
@@ -4107,9 +4222,12 @@ export const getDnsPolicyPage: API.PaginatedOperationMethod<
 	() => ({
 		input: __S(1536, __c48, 0) as any as S.Schema<GetDnsPolicyPageRequest>,
 		output: __S(1538, __c48, 2) as any as S.Schema<IntegrationDnsPolicyPageDto>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetDnsPolicyPage",
 		pagination: {
 			mode: "token",
 			inputToken: "offset",
@@ -4133,9 +4251,12 @@ export const getDpiApplicationCategories: API.PaginatedOperationMethod<
 	() => ({
 		input: __S(1568, __c49, 0) as any as S.Schema<GetDpiApplicationCategoriesRequest>,
 		output: __S(1602, __c50, 2) as any as S.Schema<DPICategoryPage>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetDpiApplicationCategories",
 		pagination: {
 			mode: "token",
 			inputToken: "offset",
@@ -4159,9 +4280,12 @@ export const getDpiApplications: API.PaginatedOperationMethod<
 	() => ({
 		input: __S(1632, __c51, 0) as any as S.Schema<GetDpiApplicationsRequest>,
 		output: __S(1602, __c50, 2) as any as S.Schema<DPIApplicationPage>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetDpiApplications",
 		pagination: {
 			mode: "token",
 			inputToken: "offset",
@@ -4185,9 +4309,12 @@ export const getFirewallPolicies: API.PaginatedOperationMethod<
 	() => ({
 		input: __S(1664, __c52, 0) as any as S.Schema<GetFirewallPoliciesRequest>,
 		output: __S(1666, __c52, 2) as any as S.Schema<FirewallPolicyPage>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetFirewallPolicies",
 		pagination: {
 			mode: "token",
 			inputToken: "offset",
@@ -4209,9 +4336,12 @@ export const getFirewallPolicy: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(1696, __c53, 0) as any as S.Schema<GetFirewallPolicyRequest>,
 	output: __S(1332, __c41, 20) as any as S.Schema<FirewallPolicy>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "GetFirewallPolicy",
 }));
 
 export type GetFirewallPolicyOrderingError = UnifiNetworkOpError;
@@ -4224,9 +4354,12 @@ export const getFirewallPolicyOrdering: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(1728, __c54, 0) as any as S.Schema<GetFirewallPolicyOrderingRequest>,
 	output: __S(1761, __c55, 1) as any as S.Schema<IntegrationFirewallPolicyOrderingDto>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "GetFirewallPolicyOrdering",
 }));
 
 export type GetFirewallZoneError = UnifiNetworkOpError;
@@ -4239,9 +4372,12 @@ export const getFirewallZone: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(1792, __c56, 0) as any as S.Schema<GetFirewallZoneRequest>,
 	output: __S(1888, __c59, 0) as any as S.Schema<FirewallZone>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "GetFirewallZone",
 }));
 
 export type GetFirewallZonesError = UnifiNetworkOpError;
@@ -4256,9 +4392,12 @@ export const getFirewallZones: API.PaginatedOperationMethod<
 	() => ({
 		input: __S(1824, __c57, 0) as any as S.Schema<GetFirewallZonesRequest>,
 		output: __S(1826, __c57, 2) as any as S.Schema<FirewallZonesPage>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetFirewallZones",
 		pagination: {
 			mode: "token",
 			inputToken: "offset",
@@ -4276,9 +4415,12 @@ export const getInfo: API.OperationMethod<GetInfoRequest, ApplicationInfo, GetIn
 	/*@__PURE__*/ API.make(() => ({
 		input: __S(1920, __c60, 0) as any as S.Schema<GetInfoRequest>,
 		output: __S(1921, __c60, 1) as any as S.Schema<ApplicationInfo>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetInfo",
 	}));
 
 export type GetLagError = UnifiNetworkOpError;
@@ -4287,9 +4429,12 @@ export const getLag: API.OperationMethod<GetLagRequest, GetLagResponse, GetLagEr
 	/*@__PURE__*/ API.make(() => ({
 		input: __S(1952, __c61, 0) as any as S.Schema<GetLagRequest>,
 		output: __S(1953, __c61, 1) as any as S.Schema<GetLagResponse>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetLag",
 	}));
 
 export type GetLagPageError = UnifiNetworkOpError;
@@ -4304,9 +4449,12 @@ export const getLagPage: API.PaginatedOperationMethod<
 	() => ({
 		input: __S(2080, __c65, 0) as any as S.Schema<GetLagPageRequest>,
 		output: __S(2082, __c65, 2) as any as S.Schema<IntegrationLagPageDto>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetLagPage",
 		pagination: {
 			mode: "token",
 			inputToken: "offset",
@@ -4328,9 +4476,12 @@ export const getMcLagDomain: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(2112, __c66, 0) as any as S.Schema<GetMcLagDomainRequest>,
 	output: __S(2148, __c67, 4) as any as S.Schema<IntegrationMcLagDomainDto>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "GetMcLagDomain",
 }));
 
 export type GetMcLagDomainPageError = UnifiNetworkOpError;
@@ -4345,9 +4496,12 @@ export const getMcLagDomainPage: API.PaginatedOperationMethod<
 	() => ({
 		input: __S(2176, __c68, 0) as any as S.Schema<GetMcLagDomainPageRequest>,
 		output: __S(2178, __c68, 2) as any as S.Schema<IntegrationMcLagDomainDtoPageDto>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetMcLagDomainPage",
 		pagination: {
 			mode: "token",
 			inputToken: "offset",
@@ -4369,9 +4523,12 @@ export const getNetworkDetails: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(2208, __c69, 0) as any as S.Schema<GetNetworkDetailsRequest>,
 	output: __S(2426, __c75, 26) as any as S.Schema<GetNetworkDetailsResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "GetNetworkDetails",
 }));
 
 export type GetNetworkReferencesError = UnifiNetworkOpError;
@@ -4384,9 +4541,12 @@ export const getNetworkReferences: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(2240, __c70, 0) as any as S.Schema<GetNetworkReferencesRequest>,
 	output: __S(2245, __c70, 5) as any as S.Schema<NetworkReferences>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "GetNetworkReferences",
 }));
 
 export type GetNetworksOverviewPageError = UnifiNetworkOpError;
@@ -4401,9 +4561,12 @@ export const getNetworksOverviewPage: API.PaginatedOperationMethod<
 	() => ({
 		input: __S(2272, __c71, 0) as any as S.Schema<GetNetworksOverviewPageRequest>,
 		output: __S(2278, __c71, 6) as any as S.Schema<NetworkOverviewPage>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetNetworksOverviewPage",
 		pagination: {
 			mode: "token",
 			inputToken: "offset",
@@ -4427,9 +4590,12 @@ export const getPendingDevicePage: API.PaginatedOperationMethod<
 	() => ({
 		input: __S(2304, __c72, 0) as any as S.Schema<GetPendingDevicePageRequest>,
 		output: __S(2307, __c72, 3) as any as S.Schema<DevicePendingAdoptionPage>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetPendingDevicePage",
 		pagination: {
 			mode: "token",
 			inputToken: "offset",
@@ -4453,9 +4619,12 @@ export const getRadiusProfileOverviewPage: API.PaginatedOperationMethod<
 	() => ({
 		input: __S(2336, __c73, 0) as any as S.Schema<GetRadiusProfileOverviewPageRequest>,
 		output: __S(2339, __c73, 3) as any as S.Schema<RadiusProfileOverviewPage>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetRadiusProfileOverviewPage",
 		pagination: {
 			mode: "token",
 			inputToken: "offset",
@@ -4479,9 +4648,12 @@ export const getSiteOverviewPage: API.PaginatedOperationMethod<
 	() => ({
 		input: __S(2464, __c77, 0) as any as S.Schema<GetSiteOverviewPageRequest>,
 		output: __S(2467, __c77, 3) as any as S.Schema<SiteOverviewPage>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetSiteOverviewPage",
 		pagination: {
 			mode: "token",
 			inputToken: "offset",
@@ -4505,9 +4677,12 @@ export const getSiteToSiteVpnTunnelPage: API.PaginatedOperationMethod<
 	() => ({
 		input: __S(2496, __c78, 0) as any as S.Schema<GetSiteToSiteVpnTunnelPageRequest>,
 		output: __S(2502, __c78, 6) as any as S.Schema<IntegrationSiteToSiteVpnTunnelOverviewPageDto>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetSiteToSiteVpnTunnelPage",
 		pagination: {
 			mode: "token",
 			inputToken: "offset",
@@ -4529,9 +4704,12 @@ export const getSwitchStack: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(2528, __c79, 0) as any as S.Schema<GetSwitchStackRequest>,
 	output: __S(2564, __c80, 4) as any as S.Schema<IntegrationSwitchStackDto>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "GetSwitchStack",
 }));
 
 export type GetSwitchStackPageError = UnifiNetworkOpError;
@@ -4546,9 +4724,12 @@ export const getSwitchStackPage: API.PaginatedOperationMethod<
 	() => ({
 		input: __S(2592, __c81, 0) as any as S.Schema<GetSwitchStackPageRequest>,
 		output: __S(2594, __c81, 2) as any as S.Schema<IntegrationSwitchStackDtoPageDto>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetSwitchStackPage",
 		pagination: {
 			mode: "token",
 			inputToken: "offset",
@@ -4570,9 +4751,12 @@ export const getTrafficMatchingList: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(2624, __c82, 0) as any as S.Schema<GetTrafficMatchingListRequest>,
 	output: __S(2880, __c90, 0) as any as S.Schema<GetTrafficMatchingListResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "GetTrafficMatchingList",
 }));
 
 export type GetTrafficMatchingListsError = UnifiNetworkOpError;
@@ -4587,9 +4771,12 @@ export const getTrafficMatchingLists: API.PaginatedOperationMethod<
 	() => ({
 		input: __S(2656, __c83, 0) as any as S.Schema<GetTrafficMatchingListsRequest>,
 		output: __S(2658, __c83, 2) as any as S.Schema<TrafficMatchingListsPage>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetTrafficMatchingLists",
 		pagination: {
 			mode: "token",
 			inputToken: "offset",
@@ -4611,9 +4798,12 @@ export const getVoucher: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(2688, __c84, 0) as any as S.Schema<GetVoucherRequest>,
 	output: __S(3296, __c103, 0) as any as S.Schema<HotspotVoucherDetails>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "GetVoucher",
 }));
 
 export type GetVouchersError = UnifiNetworkOpError;
@@ -4628,9 +4818,12 @@ export const getVouchers: API.PaginatedOperationMethod<
 	() => ({
 		input: __S(2720, __c85, 0) as any as S.Schema<GetVouchersRequest>,
 		output: __S(2721, __c85, 1) as any as S.Schema<HotspotVoucherDetailPage>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetVouchers",
 		pagination: {
 			mode: "token",
 			inputToken: "offset",
@@ -4654,9 +4847,12 @@ export const getVpnServerPage: API.PaginatedOperationMethod<
 	() => ({
 		input: __S(2752, __c86, 0) as any as S.Schema<GetVpnServerPageRequest>,
 		output: __S(2756, __c86, 4) as any as S.Schema<IntegrationVpnServerOverviewPageDto>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetVpnServerPage",
 		pagination: {
 			mode: "token",
 			inputToken: "offset",
@@ -4680,9 +4876,12 @@ export const getWansOverviewPage: API.PaginatedOperationMethod<
 	() => ({
 		input: __S(2784, __c87, 0) as any as S.Schema<GetWansOverviewPageRequest>,
 		output: __S(2787, __c87, 3) as any as S.Schema<WANOverviewPage>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetWansOverviewPage",
 		pagination: {
 			mode: "token",
 			inputToken: "offset",
@@ -4704,9 +4903,12 @@ export const getWifiBroadcastDetails: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(2944, __c92, 0) as any as S.Schema<GetWifiBroadcastDetailsRequest>,
 	output: __S(3593, __c112, 9) as any as S.Schema<GetWifiBroadcastDetailsResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "GetWifiBroadcastDetails",
 }));
 
 export type GetWifiBroadcastPageError = UnifiNetworkOpError;
@@ -4721,9 +4923,12 @@ export const getWifiBroadcastPage: API.PaginatedOperationMethod<
 	() => ({
 		input: __S(2976, __c93, 0) as any as S.Schema<GetWifiBroadcastPageRequest>,
 		output: __S(2984, __c93, 8) as any as S.Schema<IntegrationWifiBroadcastPageDto>,
-		errors: [UnknownUnifiNetworkError],
+		errors: [],
+		serviceErrors: UnifiNetworkServiceErrors,
 		protocol: UnifiNetworkProtocol,
 		retry: Retry.Retry,
+		telemetry: TELEMETRY,
+		span: "GetWifiBroadcastPage",
 		pagination: {
 			mode: "token",
 			inputToken: "offset",
@@ -4745,9 +4950,12 @@ export const patchFirewallPolicy: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(3008, __c94, 0) as any as S.Schema<PatchFirewallPolicyRequest>,
 	output: __S(1332, __c41, 20) as any as S.Schema<FirewallPolicy>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "PatchFirewallPolicy",
 }));
 
 export type RemoveDeviceError = UnifiNetworkOpError;
@@ -4760,9 +4968,12 @@ export const removeDevice: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(3040, __c95, 0) as any as S.Schema<RemoveDeviceRequest>,
 	output: __S(3680, __c115, 0) as any as S.Schema<RemoveDeviceResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "RemoveDevice",
 }));
 
 export type UpdateAclRuleError = UnifiNetworkOpError;
@@ -4775,9 +4986,12 @@ export const updateAclRule: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(3072, __c96, 0) as any as S.Schema<UpdateAclRuleRequest>,
 	output: __S(192, __c6, 0) as any as S.Schema<UpdateAclRuleResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "UpdateAclRule",
 }));
 
 export type UpdateAclRuleOrderingError = UnifiNetworkOpError;
@@ -4790,9 +5004,12 @@ export const updateAclRuleOrdering: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(3104, __c97, 0) as any as S.Schema<UpdateAclRuleOrderingRequest>,
 	output: __S(960, __c30, 0) as any as S.Schema<ACLRuleOrdering>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "UpdateAclRuleOrdering",
 }));
 
 export type UpdateDnsPolicyError = UnifiNetworkOpError;
@@ -4805,9 +5022,12 @@ export const updateDnsPolicy: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(3136, __c98, 0) as any as S.Schema<UpdateDnsPolicyRequest>,
 	output: __S(800, __c25, 0) as any as S.Schema<UpdateDnsPolicyResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "UpdateDnsPolicy",
 }));
 
 export type UpdateFirewallPolicyError = UnifiNetworkOpError;
@@ -4820,9 +5040,12 @@ export const updateFirewallPolicy: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(3168, __c99, 0) as any as S.Schema<UpdateFirewallPolicyRequest>,
 	output: __S(1332, __c41, 20) as any as S.Schema<FirewallPolicy>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "UpdateFirewallPolicy",
 }));
 
 export type UpdateFirewallPolicyOrderingError = UnifiNetworkOpError;
@@ -4835,9 +5058,12 @@ export const updateFirewallPolicyOrdering: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(3200, __c100, 0) as any as S.Schema<UpdateFirewallPolicyOrderingRequest>,
 	output: __S(1761, __c55, 1) as any as S.Schema<IntegrationFirewallPolicyOrderingDto>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "UpdateFirewallPolicyOrdering",
 }));
 
 export type UpdateFirewallZoneError = UnifiNetworkOpError;
@@ -4850,9 +5076,12 @@ export const updateFirewallZone: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(3232, __c101, 0) as any as S.Schema<UpdateFirewallZoneRequest>,
 	output: __S(1888, __c59, 0) as any as S.Schema<FirewallZone>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "UpdateFirewallZone",
 }));
 
 export type UpdateNetworkError = UnifiNetworkOpError;
@@ -4865,9 +5094,12 @@ export const updateNetwork: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(3360, __c105, 0) as any as S.Schema<UpdateNetworkRequest>,
 	output: __S(2426, __c75, 26) as any as S.Schema<UpdateNetworkResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "UpdateNetwork",
 }));
 
 export type UpdateTrafficMatchingListError = UnifiNetworkOpError;
@@ -4880,9 +5112,12 @@ export const updateTrafficMatchingList: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(3392, __c106, 0) as any as S.Schema<UpdateTrafficMatchingListRequest>,
 	output: __S(2880, __c90, 0) as any as S.Schema<UpdateTrafficMatchingListResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "UpdateTrafficMatchingList",
 }));
 
 export type UpdateWifiBroadcastError = UnifiNetworkOpError;
@@ -4895,9 +5130,12 @@ export const updateWifiBroadcast: API.OperationMethod<
 > = /*@__PURE__*/ API.make(() => ({
 	input: __S(3424, __c107, 0) as any as S.Schema<UpdateWifiBroadcastRequest>,
 	output: __S(3593, __c112, 9) as any as S.Schema<UpdateWifiBroadcastResponse>,
-	errors: [UnknownUnifiNetworkError],
+	errors: [],
+	serviceErrors: UnifiNetworkServiceErrors,
 	protocol: UnifiNetworkProtocol,
 	retry: Retry.Retry,
+	telemetry: TELEMETRY,
+	span: "UpdateWifiBroadcast",
 }));
 
 // Schema builders: each runs one schema initializer, on that schema's first use.
@@ -6363,7 +6601,7 @@ function __c46(j: number): any {
 					siteId: S.String.pipe(T.Label()),
 					offset: S.optional(S.Number.pipe(T.Query())),
 					limit: S.optional(S.Number.pipe(T.Query())),
-					filter: S.optional(__S(1478, __c46, 6).pipe(T.Query())),
+					filter: S.optional(__S(1478, __c46, 6).pipe(T.Query(), T.QueryParams())),
 				}).pipe(T.Http({ method: "GET", uri: "/v1/sites/{siteId}/device-tags", code: 200 })),
 			).annotate({ identifier: "GetDeviceTagPageRequest" });
 		case 8:

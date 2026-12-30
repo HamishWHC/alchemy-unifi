@@ -54,6 +54,7 @@
 	},
 	"devDependencies": {
 		"@alchemy-unifi/test-controller": "workspace:*",
+		"@alchemy.run/test": "catalog:",
 		"@effect/platform-node": "catalog:",
 		"@effect/vitest": "catalog:",
 		"@total-typescript/ts-reset": "catalog:",
@@ -65,9 +66,9 @@
 		"vitest": "catalog:"
 	},
 	"peerDependencies": {
-		"@effect/platform-node": "^4.0.6",
-		"alchemy": "^2.0.0-beta.84",
-		"effect": "^4.0.6"
+		"@effect/platform-node": "^4.2.2",
+		"alchemy": "^2.0.0-beta.88",
+		"effect": "^4.2.2"
 	},
 	"engines": {
 		"node": ">=22"

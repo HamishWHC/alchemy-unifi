@@ -3,6 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { AuthProviders, getAuthProvider, presentEnvironment } from "alchemy/Auth/AuthProvider";
 import * as Interaction from "alchemy/Interaction";
 import * as ConfigProvider from "effect/ConfigProvider";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
@@ -23,6 +24,7 @@ const layer = UnifiNetworkAuth.pipe(
 	Layer.provideMerge(
 		Layer.mergeAll(
 			NodeServices.layer,
+			SecureRandom.layerWebCrypto,
 			Layer.sync(AuthProviders, () => ({})),
 			Interaction.layerNonInteractive(),
 		),
@@ -178,13 +180,16 @@ describe("UnifiNetwork auth provider", () => {
 
 	it.effect("reads stored values into resolved credentials", () =>
 		Effect.gen(function* () {
-			const resolved = yield* (yield* auth).read("test", {
-				method: "local",
-				url: "https://192.168.1.1",
-				apiKey: "key",
-				insecure: true,
-				site: "default",
-			});
+			const resolved = yield* (yield* auth).read(
+				"test",
+				Effect.succeed({
+					method: "local",
+					url: "https://192.168.1.1",
+					apiKey: "key",
+					insecure: true,
+					site: "default",
+				}),
+			);
 			expect(plain(resolved)).toEqual({
 				connection: {
 					type: "local",
