@@ -1,6 +1,6 @@
 {
 	"name": "@alchemy-unifi/network-sdk",
-	"version": "0.1.1",
+	"version": "0.2.0",
 	"description": "Effect SDK for the UniFi Network Integration API, generated with distilled.",
 	"keywords": [
 		"distilled",

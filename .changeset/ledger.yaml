@@ -6,6 +6,11 @@
   dir: packages/network-sdk
   intents:
     - clever-bees-press
+"@alchemy-unifi/network-sdk@0.2.0":
+  dir: packages/network-sdk
+  intents:
+    - rare-jeans-smile
+    - sharp-rabbits-kiss
 "@alchemy-unifi/network@0.1.0":
   dir: packages/network
   intents:
@@ -15,3 +20,8 @@
   intents:
     - nice-walls-type
     - old-deers-glow
+"@alchemy-unifi/network@0.2.0":
+  dir: packages/network
+  intents:
+    - lazy-dogs-smile
+    - rare-tips-compare

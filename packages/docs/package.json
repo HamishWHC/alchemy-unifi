@@ -1,6 +1,6 @@
 {
 	"name": "@alchemy-unifi/docs",
-	"version": "0.0.1",
+	"version": "0.0.2",
 	"private": true,
 	"description": "The alchemy-unifi docs site.",
 	"license": "MIT",
